@@ -24,16 +24,16 @@
     <result column="update_time" jdbcType="TIMESTAMP" property="updateTime" />
   </resultMap>
   <sql id="Base_Column_List">
-    id, `type`, `role_name`, `description`, create_time, update_time
+    id, "type", "role_name", "description", create_time, update_time
   </sql>
   <insert id="insert" keyColumn="id" keyProperty="id" parameterType="org.apache.seatunnel.app.dal.entity.Role" useGeneratedKeys="true">
-    insert into `role` (`type`, `role_name`, `description`)
+    insert into "role" ("type", "role_name", "description")
     values (#{type,jdbcType=INTEGER}, #{roleName,jdbcType=VARCHAR}, #{description,jdbcType=VARCHAR})
   </insert>
   <select id="selectByRole" resultMap="BaseResultMap">
     select
     <include refid="Base_Column_List" />
-    from `role`
+    from "role"
     where role_name = #{roleName,jdbcType=VARCHAR}
   </select>
 </mapper>

@@ -22,10 +22,14 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.seatunnel.engine.core.job.JobDAGInfo;
 import org.apache.seatunnel.engine.core.job.JobStatus;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -77,6 +81,41 @@ public class SeaTunnelEngineProxy {
 
     public String getBaseUrl() {
         return baseUrl;
+    }
+
+    /**
+     * 提交作业（REST v2）。
+     *
+     * <p>替代 2.x 的 {@code SeaTunnelClient.createExecutionContext(...).execute()}：
+     * 把 HOCON 配置作为 multipart 文件上传，返回引擎 jobId。
+     *
+     * @param config HOCON 配置正文
+     * @param fileName 上传时的文件名（引擎要求 .conf 后缀）
+     * @return 引擎返回的 jobId
+     */
+    public String submitJob(@NonNull String config, @NonNull String fileName) {
+        ByteArrayResource file =
+                new ByteArrayResource(config.getBytes(StandardCharsets.UTF_8)) {
+                    @Override
+                    public String getFilename() {
+                        return fileName;
+                    }
+                };
+        MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+        parts.add("jobFile", file);
+
+        JsonNode result =
+                http.post()
+                        .uri("/submit-job/upload")
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .body(parts)
+                        .retrieve()
+                        .body(JsonNode.class);
+        if (result == null || result.path("jobId").asText().isEmpty()) {
+            throw new EngineUnavailableException(
+                    baseUrl + "/submit-job/upload (响应中没有 jobId: " + result + ")", null);
+        }
+        return result.path("jobId").asText();
     }
 
     /** {@code GET /job-info/{id}}：返回完整 JSON（含 metrics、jobDag、状态） */

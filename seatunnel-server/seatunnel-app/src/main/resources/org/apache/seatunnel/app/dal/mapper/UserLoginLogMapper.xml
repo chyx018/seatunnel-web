@@ -40,7 +40,7 @@
 
     <insert id="insert" keyColumn="id" keyProperty="id" parameterType="org.apache.seatunnel.app.dal.entity.UserLoginLog"
             useGeneratedKeys="true">
-        insert into `user_login_log` (user_id, token, `token_status`, `workspace_id`)
+        insert into "user_login_log" (user_id, token, "token_status", "workspace_id")
         VALUES (#{userId,jdbcType=INTEGER}, #{token,jdbcType=VARCHAR}, #{tokenStatus,jdbcType=BOOLEAN}, #{workspaceId,jdbcType=BIGINT})
     </insert>
 

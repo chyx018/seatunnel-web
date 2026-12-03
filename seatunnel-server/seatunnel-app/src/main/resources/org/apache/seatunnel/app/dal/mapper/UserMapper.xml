@@ -28,21 +28,21 @@
     <sql id="Base_Column_List">
         id,
         username,
-        `password`,
-        `status`,
-        `type`,
+        "password",
+        "status",
+        "type",
         create_time,
         update_time,
         auth_provider
     </sql>
     <insert id="insert" keyColumn="id" keyProperty="id" parameterType="org.apache.seatunnel.app.dal.entity.User"
             useGeneratedKeys="true">
-        insert into `user` (username, password, status, type, auth_provider)
+        insert into "user" (username, password, status, type, auth_provider)
                 values (#{username,jdbcType=VARCHAR}, #{password,jdbcType=VARCHAR}, #{status,jdbcType=TINYINT},
                        #{type,jdbcType=TINYINT}, #{authProvider,jdbcType=VARCHAR})
     </insert>
     <update id="updateByPrimaryKey">
-        update `user`
+        update "user"
         set username = #{username,jdbcType=VARCHAR},
             password = #{password,jdbcType=VARCHAR},
             status   = #{status,jdbcType=TINYINT},
@@ -50,28 +50,28 @@
         where id = #{id,jdbcType=INTEGER}
     </update>
     <update id="updateStatus">
-        update `user`
+        update "user"
         set status = #{status,jdbcType=TINYINT}
         where id = #{id,jdbcType=INTEGER}
     </update>
     <delete id="deleteByPrimaryKey">
         delete
-        from `user`
+        from "user"
         where id = #{id,jdbcType=INTEGER}
     </delete>
     <select id="selectByPrimaryKey" parameterType="java.lang.Integer" resultMap="BaseResultMap">
         select
         <include refid="Base_Column_List"/>
-        from `user`
+        from "user"
         where id = #{id,jdbcType=INTEGER}
     </select>
     <select id="selectBySelectiveAndPage" resultMap="BaseResultMap">
         select
         <include refid="Base_Column_List"/>
-        from `user`
+        from "user"
         <where>
             <if test="user.username != null and user.username != ''">
-                and `username` = #{user.username,jdbcType=VARCHAR}
+                and "username" = #{user.username,jdbcType=VARCHAR}
             </if>
         </where>
         limit #{start,jdbcType=INTEGER}, #{offset,jdbcType=INTEGER}
@@ -79,34 +79,34 @@
     <select id="selectByName" resultType="org.apache.seatunnel.app.dal.entity.User">
         select
         <include refid="Base_Column_List"/>
-        from `user`
+        from "user"
         where username = #{username,jdbcType=VARCHAR}
     </select>
     <select id="countBySelective" resultType="java.lang.Integer">
     select
         count(1)
-        from `user`
+        from "user"
         <where>
             <if test="user.username != null and user.username != ''">
-                and `username` = #{user.username,jdbcType=VARCHAR}
+                and "username" = #{user.username,jdbcType=VARCHAR}
             </if>
         </where>
     </select>
     <select id="selectByNameAndPasswd" resultType="org.apache.seatunnel.app.dal.entity.User">
         select
         <include refid="Base_Column_List"/>
-        from `user`
+        from "user"
         where status = 0 and username = #{username,jdbcType=VARCHAR} and password = #{password,jdbcType=VARCHAR} and auth_provider = #{authProvider,jdbcType=VARCHAR}
     </select>
     <select id="queryEnabledUsers" resultType="org.apache.seatunnel.app.dal.entity.User">
         select
         <include refid="Base_Column_List"/>
-        from `user`
+        from "user"
         where status = 0
     </select>
     <select id="queryUserNames" resultType="java.lang.String">
         select username
-        from `user`
+        from "user"
         where #{searchName} IS NULL OR username LIKE concat('%', #{searchName}, '%')
     </select>
 </mapper>

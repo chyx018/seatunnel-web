@@ -56,6 +56,9 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.Date;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -115,71 +118,101 @@ public class JobExecutorServiceImpl implements IJobExecutorService {
         return filePath;
     }
 
+    /**
+     * 提交作业到引擎（迁移版）。
+     *
+     * <p>2.x 的实现是 {@code SeaTunnelClient.createExecutionContext(...).execute()}（Hazelcast 协议），
+     * 3.x 改为 REST v2：{@code POST /submit-job/upload} 上传 HOCON 文件，返回 jobId。
+     * 之后由线程池轮询 {@code GET /job-info/{jobId}} 直到终态，再落库。
+     */
     private void executeJobBySeaTunnel(String filePath, Long jobInstanceId) {
-        Common.setDeployMode(DeployMode.CLIENT);
-        JobConfig jobConfig = new JobConfig();
-        jobConfig.setName(jobInstanceId + "_job");
-        SeaTunnelClient seaTunnelClient;
-        ClientJobProxy clientJobProxy;
+        String config;
         try {
-            seaTunnelClient = createSeaTunnelClient();
-            SeaTunnelConfig seaTunnelConfig = new YamlSeaTunnelConfigBuilder().build();
-            ClientJobExecutionEnvironment jobExecutionEnv =
-                    seaTunnelClient.createExecutionContext(filePath, jobConfig, seaTunnelConfig);
-            clientJobProxy = jobExecutionEnv.execute();
-        } catch (Throwable e) {
-            log.error("Job execution submission failed.", e);
-            JobInstance jobInstance = jobInstanceDao.getJobInstance(jobInstanceId);
-            jobInstance.setJobStatus(JobStatus.FAILED);
-            jobInstance.setEndTime(new Date());
-            String jobInstanceErrorMessage = JobUtils.getJobInstanceErrorMessage(e.getMessage());
-            jobInstance.setErrorMessage(jobInstanceErrorMessage);
-            jobInstanceDao.update(jobInstance);
-            throw new RuntimeException(e.getMessage(), e);
+            config = new String(Files.readAllBytes(Paths.get(filePath)), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            markJobFailed(jobInstanceId, e);
+            throw new RuntimeException("读取作业配置失败: " + filePath, e);
         }
+
+        String engineJobId;
+        try {
+            engineJobId =
+                    SeaTunnelEngineProxy.getInstance().submitJob(config, jobInstanceId + ".conf");
+        } catch (RuntimeException e) {
+            log.error("Job submission via REST failed, instance={}", jobInstanceId, e);
+            markJobFailed(jobInstanceId, e);
+            throw e;
+        }
+
         JobInstance jobInstance = jobInstanceDao.getJobInstance(jobInstanceId);
-        jobInstance.setJobEngineId(Long.toString(clientJobProxy.getJobId()));
+        jobInstance.setJobEngineId(engineJobId);
         jobInstanceDao.update(jobInstance);
-        // Use Spring thread pool to handle asynchronous user retrieval
+        log.info("Job submitted via REST: instance={}, engineJobId={}", jobInstanceId, engineJobId);
+
+        // 状态轮询放到 Spring 线程池，不阻塞提交接口
         CompletableFuture.runAsync(
-                () -> {
-                    waitJobFinish(
-                            clientJobProxy,
-                            jobInstanceId,
-                            Long.toString(clientJobProxy.getJobId()),
-                            seaTunnelClient);
-                },
-                taskExecutor);
+                () -> waitJobFinishRest(jobInstanceId, engineJobId), taskExecutor);
     }
 
-    public void waitJobFinish(
-            ClientJobProxy clientJobProxy,
-            Long jobInstanceId,
-            String jobEngineId,
-            SeaTunnelClient seaTunnelClient) {
-        ExecutorService executor = Executors.newFixedThreadPool(1);
-        CompletableFuture<JobResult> future =
-                CompletableFuture.supplyAsync(clientJobProxy::waitForJobCompleteV2, executor);
-        JobResult jobResult = new JobResult(JobStatus.FAILED, "");
-        try {
-            jobResult = future.get();
-            executor.shutdown();
-        } catch (InterruptedException e) {
-            jobResult.setError(e.getMessage());
-            throw new RuntimeException(e);
-        } catch (ExecutionException e) {
-            jobResult.setError(e.getMessage());
-            throw new RuntimeException(e);
-        } finally {
-            seaTunnelClient.close();
-            log.info("and jobInstanceService.complete begin");
-            jobInstanceService.complete(jobInstanceId, jobEngineId, jobResult);
+    private void markJobFailed(Long jobInstanceId, Exception e) {
+        JobInstance jobInstance = jobInstanceDao.getJobInstance(jobInstanceId);
+        if (jobInstance == null) {
+            return;
         }
+        jobInstance.setJobStatus(JobStatus.FAILED);
+        jobInstance.setEndTime(new Date());
+        jobInstance.setErrorMessage(
+                JobUtils.getJobInstanceErrorMessage(e == null ? "unknown" : e.getMessage()));
+        jobInstanceDao.update(jobInstance);
     }
 
-    private SeaTunnelClient createSeaTunnelClient() {
-        ClientConfig clientConfig = ConfigProvider.locateAndGetClientConfig();
-        return new SeaTunnelClient(clientConfig);
+    /** 轮询引擎状态直到终态；不再持有任何 Hazelcast 客户端连接 */
+    private void waitJobFinishRest(Long jobInstanceId, String jobEngineId) {
+        String status = null;
+        try {
+            while (true) {
+                status = SeaTunnelEngineProxy.getInstance().getJobPipelineStatusStr(jobEngineId);
+                if (status == null) {
+                    log.warn("No status from engine for job {}, retrying", jobEngineId);
+                } else if (isTerminal(status)) {
+                    break;
+                }
+                Thread.sleep(2000);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.warn("Status polling interrupted for job {}", jobEngineId);
+            return;
+        } catch (RuntimeException e) {
+            log.error("Failed to poll status for job {}", jobEngineId, e);
+            status = "FAILED";
+        }
+
+        JobResult result = new JobResult(toJobStatus(status), "");
+        jobInstanceService.complete(jobInstanceId, jobEngineId, result);
+        log.info("Job {} finished with status {}", jobEngineId, status);
+    }
+
+    private boolean isTerminal(String status) {
+        return "FINISHED".equals(status)
+                || "FAILED".equals(status)
+                || "CANCELLED".equals(status)
+                || "CANCELED".equals(status);
+    }
+
+    private JobStatus toJobStatus(String status) {
+        if (status == null) {
+            return JobStatus.FAILED;
+        }
+        try {
+            return JobStatus.valueOf(status);
+        } catch (IllegalArgumentException e) {
+            // 2.x 枚举叫 CANCELED，3.x 可能叫 CANCELLED，统一映射
+            if ("CANCELLED".equals(status)) {
+                return JobStatus.CANCELED;
+            }
+            return JobStatus.FAILED;
+        }
     }
 
     @Override

@@ -31,35 +31,35 @@
 
     <sql id="Base_Column_List">
         id
-        , `datasource_name`, `plugin_name`, `plugin_version`, `datasource_config`, `description`, `create_user_id`, `update_user_id`, `create_time`, `update_time`
+        , "datasource_name", "plugin_name", "plugin_version", "datasource_config", "description", "create_user_id", "update_user_id", "create_time", "update_time"
     </sql>
 
     <update id="updateByPrimaryKeySelective" parameterType="org.apache.seatunnel.app.dal.entity.Datasource">
-        update `t_st_datasource`
+        update "t_st_datasource"
         <set>
             <if test="datasourceName != null">
-                `datasource_name` = #{datasourceName,jdbcType=VARCHAR},
+                "datasource_name" = #{datasourceName,jdbcType=VARCHAR},
             </if>
             <if test="pluginName != null">
-                `plugin_name` = #{pluginName,jdbcType=VARCHAR},
+                "plugin_name" = #{pluginName,jdbcType=VARCHAR},
             </if>
             <if test="pluginVersion != null">
-                `plugin_version` = #{pluginVersion,jdbcType=VARCHAR},
+                "plugin_version" = #{pluginVersion,jdbcType=VARCHAR},
             </if>
             <if test="datasourceConfig != null">
-                `datasource_config` = #{datasourceConfig,jdbcType=VARCHAR},
+                "datasource_config" = #{datasourceConfig,jdbcType=VARCHAR},
             </if>
             <if test="description != null">
-                `description` = #{description,jdbcType=VARCHAR},
+                "description" = #{description,jdbcType=VARCHAR},
             </if>
             <if test="updateUserId != null">
-                `update_user_id` = #{updateUserId,jdbcType=INTEGER},
+                "update_user_id" = #{updateUserId,jdbcType=INTEGER},
             </if>
             <if test="createTime != null">
-                `create_time` = #{createTime,jdbcType=TIMESTAMP},
+                "create_time" = #{createTime,jdbcType=TIMESTAMP},
             </if>
             <if test="updateTime != null">
-                `update_time` = #{updateTime,jdbcType=TIMESTAMP},
+                "update_time" = #{updateTime,jdbcType=TIMESTAMP},
             </if>
         </set>
         where id = #{id,jdbcType=BIGINT}

@@ -491,11 +491,11 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- 迁移：PostgreSQL 作为可选元数据库，运行时需要驱动 -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>${postgresql.version}</version>
-            <scope>test</scope>
         </dependency>
 
         <dependency>

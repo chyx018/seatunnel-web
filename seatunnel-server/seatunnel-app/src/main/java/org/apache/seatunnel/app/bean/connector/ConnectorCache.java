@@ -32,6 +32,7 @@ import org.apache.seatunnel.server.common.SeatunnelException;
 import org.springframework.stereotype.Component;
 
 import lombok.NonNull;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -45,6 +46,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Component
 public class ConnectorCache {
 
@@ -69,12 +71,27 @@ public class ConnectorCache {
 
     private Map<PluginIdentifier, ConnectorFeature> featureMap = new HashMap<>();
 
-    public ConnectorCache() throws IOException {
-        refresh();
+    public ConnectorCache() {
+        // 迁移：3.x 不再依赖本地 config/plugin 目录。目录不存在时 refresh() 会抛异常/NPE，
+        // 这里捕获后保持空缓存，连接器元数据改由引擎 REST /option-rules 提供（见 docs/MIGRATION.md P2）
+        try {
+            refresh();
+        } catch (Exception e) {
+            log.warn("本地插件目录不可用，连接器缓存置空（3.1.0 应改走 /option-rules）: {}", e.toString());
+            fillEmptyCache();
+        }
+    }
+
+    private void fillEmptyCache() {
+        downloadConnectorCache.put(PluginType.SOURCE, new ArrayList<>());
+        downloadConnectorCache.put(PluginType.SINK, new ArrayList<>());
+        allConnectorCache.put(PluginType.SOURCE, new ArrayList<>());
+        allConnectorCache.put(PluginType.SINK, new ArrayList<>());
+        transformCache = new CopyOnWriteArrayList<>();
     }
 
     public List<ConnectorInfo> getAllConnectors(PluginType pluginType) {
-        return allConnectorCache.get(pluginType);
+        return allConnectorCache.getOrDefault(pluginType, new ArrayList<>());
     }
 
     public List<ConnectorInfo> getTransform() {
@@ -82,7 +99,7 @@ public class ConnectorCache {
     }
 
     public List<ConnectorInfo> getDownLoadConnector(PluginType pluginType) {
-        return downloadConnectorCache.get(pluginType);
+        return downloadConnectorCache.getOrDefault(pluginType, new ArrayList<>());
     }
 
     public List<ConnectorInfo> getNotDownLoadConnector(PluginType pluginType) {

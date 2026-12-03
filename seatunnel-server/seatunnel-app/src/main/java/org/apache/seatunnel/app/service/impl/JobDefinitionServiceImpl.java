@@ -49,7 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.NonNull;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import java.util.ArrayList;
 import java.util.HashMap;

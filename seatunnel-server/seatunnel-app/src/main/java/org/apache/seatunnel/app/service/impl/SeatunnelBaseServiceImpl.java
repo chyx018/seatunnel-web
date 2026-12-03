@@ -24,7 +24,7 @@ import org.apache.seatunnel.common.access.SeatunnelAccessController;
 
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 @Service
 public class SeatunnelBaseServiceImpl implements ISeatunnelBaseService {

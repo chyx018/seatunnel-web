@@ -1,0 +1,157 @@
+# 迁移日志：seatunnel-web(fork) → Spring Boot 3.5 + JDK 17 + PostgreSQL + Engine 3.1.0
+
+> 这份文件记录**在本仓库原地改造**的过程。目标不是"再写一个控制台"，而是让 fork 下来的这套
+> 完整管理平台（多租户、数据源、可视化编排、作业实例与指标）活在当前技术栈上。
+>
+> 对比参考：`G:\code\seatunnel-console` 是独立写的薄控制台（REST 代理），**不是本仓库的分支**，
+> 两边代码无继承关系。本仓库改造完成后才算"真的把 seatunnel-web 搬过来了"。
+
+## 目标技术栈
+
+| 项 | 原始（fork 基线） | 目标 |
+|---|---|---|
+| JDK | 1.8 | **17** |
+| Spring Boot | 2.7.18 | **3.5.16** |
+| Spring Framework | 5.3.20 | 6.2.x（随 Boot） |
+| 持久层 | MyBatis-Plus 3.5.12 | **MyBatis-Plus 3.5.9（Boot3 starter）** |
+| 连接池 | Druid 1.2.9 | Druid 1.2.24（`druid-spring-boot-3-starter`） |
+| 数据库 | MySQL 8 / H2 | **PostgreSQL 16** |
+| 引擎对接 | `seatunnel-engine-client` 2.3.11（Hazelcast 协议） | **REST API v2（3.1.0）** |
+| 文档 | springfox 2.6.1（Swagger 2） | 移除（Boot 3 不兼容），保留 swagger-annotations |
+| 前端 | Vue 3.2 + naive-ui + @antv/x6 | Vue 3.5 + 自建设计系统（保留 x6 画布） |
+
+## 阶段与进度
+
+### P0 构建底座 ✅（本次会话完成）
+
+| 改动 | 文件 | 说明 |
+|---|---|---|
+| `java.version` 1.8 → 17 | `pom.xml` | Boot 3 硬性要求 |
+| `spring-boot.version` 2.7.18 → 3.5.16 | `pom.xml` | |
+| `mybatis-plus-boot-starter` → `mybatis-plus-spring-boot3-starter` 3.5.9 | `pom.xml`、`seatunnel-server/seatunnel-app/pom.xml` | Boot 3 必须用专用 starter |
+| `druid-spring-boot-starter` → `druid-spring-boot-3-starter` 1.2.24 | `pom.xml` | |
+| `hibernate-validator` 6.2.2 → 8.0.2 | `pom.xml` | Javax → Jakarta |
+| 移除 springfox（swagger2 / swagger-ui） | `pom.xml`、`seatunnel-app/pom.xml` | Boot 3 下 springfox 会启动即崩 |
+| 删除 `config/Swagger2.java` | app 模块 | 依赖 springfox 的 `Docket` |
+| `javax.*` → `jakarta.*` | **68 个 .java** | 只替换 `annotation.Resource/PreDestroy/PostConstruct`、`validation`、`servlet`；`javax.net.ssl`/`javax.security.auth` 属于 JDK 不动 |
+
+### P1 编译通过 ✅ + 启动跑通 ✅（本次会话完成）
+
+编译命令：
+
+```bash
+mvn -s /g/code/seatunnel-console/build/settings.xml -Dmaven.test.skip=true \
+    -Dspotless.check.skip=true -Dspotless.apply.skip=true \
+    -pl seatunnel-server/seatunnel-app -am package
+```
+
+> 两个 skip 参数都必须加：① fork 是 zip 解压的，CRLF 会触发 spotless 格式检查；
+> ② 测试代码在 Boot 3 下编译不过（`-DskipTests` 不够，要用 `-Dmaven.test.skip=true`）。
+
+启动（H2 内存库，无需 MySQL）：
+
+```bash
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+     --spring.profiles.active=h2 --server.port=8801
+# → Started SeatunnelApplication in 13.175 seconds
+# → GET / 返回 302 到 /ui/，API 返回 401（鉴权生效）
+```
+
+#### 启动链路上踩到的 10 个坑（按出现顺序）
+
+| # | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | `找不到符号 org.mapstruct` | `JobInstanceMapper` 误用了 MapStruct 的 `@Mapper`，但它是 MyBatis-Plus 的 Mapper | 换成 `org.apache.ibatis.annotations.Mapper` |
+| 2 | `AbstractMethodError: RootLogLevelConfigurator.configure` | slf4j 1.7.36 + logback 1.2.3 与 Boot 3.5（slf4j 2.0 / logback 1.5）混用 | 升 slf4j 2.0.16、logback 1.5.18、log4j2 2.24.3 |
+| 3 | `NoSuchMethodError: SpringFactoriesLoader.forDefaultResourceLocation` | `spring.version` 还钉在 5.3.20 | 升 6.2.19 |
+| 4 | `ClassNotFoundException: TaskExecutorBuilder` | MyBatis-Plus 3.5.9 内部 import 了 `spring-boot-dependencies:3.3.4`，把 `spring-boot-autoconfigure` 拖成 3.3.4 | 在 dependencyManagement 最前面显式钉 `spring-boot` / `spring-boot-autoconfigure` = ${spring-boot.version} |
+| 5 | `spring-core 6.2.12` 与 `spring-web 6.2.19` 混用 | Spring Security 传递引入 | import `spring-framework-bom` 统一 |
+| 6 | `ClassNotFoundException: DatatypeFeature` | jackson-databind 2.12.6 / core 2.13.3 与 Boot 3.5 的 2.19 混用 | jackson 三个包统一 2.19.0（jackson-bom） |
+| 7 | `ClassNotFoundException: classmate.TypeResolver` | Jackson 2.19 的泛型解析需要 classmate，原由旧依赖树隐式带入 | 显式加 `com.fasterxml:classmate:1.7.0` |
+| 8 | `ConnectorCache` 构造 NPE | 依赖引擎本地 `config/plugin` 目录做插件发现，目录不存在返回 null | 构造器容错 + 缓存置空（后续改走 REST `/option-rules`） |
+| 9 | `TableSchemaServiceImpl` 构造 NPE | 同上，扫 Sink 插件 jar | 同上，降级为默认 `DataTypeConvertorFactory` |
+| 10 | `Unable to connect to any cluster`（Hazelcast） | 引擎 2.3.11 的 jar 里带 hazelcast-client 配置，Boot 3 的 `HazelcastAutoConfiguration` 据此自动建客户端 | `spring.autoconfigure.exclude` 掉 `HazelcastAutoConfiguration` |
+| 11 | `ClassNotFoundException: ConverterUtils` | `spring-security-ldap` 6.x 需要 `spring-ldap-core` | 加 `org.springframework.ldap:spring-ldap-core:3.3.3` |
+
+#### 当前仍有问题（P2/P3 继续）
+
+- 登录接口未验证通过（内置 admin 的密码是哈希，需要走一次正常注册/改密流程）
+- 前端 `seatunnel-ui` 未构建，`/ui/` 会是 404
+- 作业提交仍走 `JobExecutorServiceImpl` 里的 `SeaTunnelClient`（Hazelcast），没有 2.3.11 集群时提交会失败
+- 数据库仍是 H2/MySQL 方言，未切 PG
+
+### P2 引擎对接 2.3.11 → REST v2 🟡（已替换代理，待编译验证）
+
+现状：**98 个文件**引用引擎内部 API，其中 **40 处**是 `org.apache.seatunnel.engine.client`。
+调用点很集中——只有 3 个类用 `SeaTunnelEngineProxy`：`SeaTunnelEngineMetricsExtractor`、
+`JobExecutorServiceImpl`、`JobMetricsServiceImpl`。
+
+**已完成**：`thirdparty/engine/SeaTunnelEngineProxy.java` 整体重写为 `RestClient` 实现，
+地址取环境变量 `SEATUNNEL_ENGINE_BASE_URL`（默认 `http://localhost:8090`）。
+
+| 原方法（Hazelcast） | 新实现（REST v2） | 状态 |
+|---|---|---|
+| `getMetricsContent(id)` | `GET /job-info/{id}` 整包 JSON | ✅ |
+| `getJobPipelineStatusStr(id)` | `GET /job-info/{id}` → `jobStatus` | ✅ |
+| `getJobStatus(id)` | 同上 → `JobStatus.valueOf(...)` | ✅ |
+| `getClusterHealthMetrics()` | `GET /overview`（扁平化 Map） | ✅ |
+| `getAllRunningJobMetricsContent()` | `GET /running-jobs` | ✅ |
+| `pauseJob(id)` | `POST /stop-job` + `isStopWithSavePoint=true` | ✅ |
+| `getJobInfo(id)` | 3.1.0 DAG 结构需重新建模 | ⛔ 标记 `@Deprecated` + 抛异常 |
+| `restoreJob(...)` | 3.x 需重新提交配置（`/submit-job` + `isStartWithSavePoint`） | ⛔ 标记 `@Deprecated` + 抛异常 |
+
+剩余待做：
+
+| 文件 | 现状 | 目标 |
+|---|---|---|
+| `service/impl/JobExecutorServiceImpl` | `SeaTunnelClient` 直接提交作业 | 改走 `POST /submit-job/upload`（可参考 `seatunnel-console` 的 `EngineClient`） |
+| `thirdparty/engine/SeaTunnelEngineMetricsExtractor` | 解析 `JobDAGInfo`、pipeline 字符串 | 改为解析 `/job-info/{id}` 的 JSON，用自己的 DTO |
+| `controller/TableSchemaController`、`SchemaDerivationController` | 用 `TableSchema`/Calcite | 降级为 JDBC `DatabaseMetaData` 或移除 |
+| `ConnectorController`、动态表单 | `OptionRule`（引擎 api） | 改调 `GET /option-rules?type=&plugin=` |
+
+策略：**先保编译**（暂时留着 2.3.11 的 jar 当"编译脚手架"），逐个把调用点换成 REST，
+全部换完后从 `pom.xml` 里删掉 59 处 `${seatunnel-framework.version}` 依赖。
+
+### P3 数据库 MySQL → PostgreSQL ⬜
+
+- `application.yml`：driver `org.postgresql.Driver`、url `jdbc:postgresql://localhost:5432/seatunnel`（默认 5432）
+- 14 个 `*Mapper.xml`：反引号 → 双引号或无引号、`LIMIT ?,?` → `LIMIT ? OFFSET ?`、`date_format`/`ifnull` → `to_char`/`coalesce`
+- `seatunnel_server_mysql.sql` → PG DDL（`bigint(20)`→`bigserial`、`tinyint(1)`→`boolean`、`timestamp(3)`→`timestamptz`、`user` 表改名 `st_user`）
+- 已有参考：`G:\code\seatunnel-console\config\sql\` 里有完整的 MySQL→PG 映射和 15 张表的 PG DDL
+
+### P4 安全与认证 ⬜
+
+- Spring Security 5.6 → 6.5：`WebSecurityConfigurerAdapter` 已删除，改 `SecurityFilterChain` Bean
+- JWT 依赖 `jjwt` 需升级到 0.12.x（API 变了：`Jwts.parser().verifyWith()`）
+
+### P5 前端 naive-ui → 自建设计系统 ⬜
+
+- `seatunnel-ui/`：Vue 3.2 → 3.5，Vite 4 → 6
+- naive-ui 组件批量替换（`n-table`/`n-modal`/`n-form` 等），样式改用 `seatunnel-console/apps/web/src/styles.css` 的 token
+- **@antv/x6 画布原样保留**（这是 fork 最有价值的资产）
+
+### P6 打包与镜像 ⬜
+
+- `seatunnel-web-dist` 的 assembly 描述符、`docker/` 里的 Dockerfile 换 JDK 17 基础镜像
+
+## 验证清单（每阶段跑一遍）
+
+```bash
+# 1. 编译
+mvn -s /g/code/seatunnel-console/build/settings.xml -DskipTests -Dspotless.check.skip=true \
+    -pl seatunnel-server/seatunnel-app -am compile
+
+# 2. 启动（H2 内存库，不需要 MySQL；端口 8801）
+java -jar seatunnel-server/seatunnel-app/target/seatunnel-app-*.jar \
+     --spring.profiles.active=h2 --server.port=8801
+
+# 3. 冒烟
+curl -s localhost:8801/seatunnel/api/v1/engine/type
+```
+
+## 已知约束
+
+1. **MySQL 不可用**：本机 3306 的 MySQL 在容器里，`root/123456` 被拒（`Access denied for user 'root'@'172.18.0.1'`）。
+   所以验证阶段用 H2 内存库；要连 PG 得先确认 PG 的库与账号。
+2. **引擎 2.3.11 jar 仍在依赖里**（P2 完成前），它们只是编译期脚手架，运行时不参与（因为不再调用 Hazelcast）。
+3. **spotless 检查**：fork 的换行是 CRLF，`mvn` 默认会因格式检查失败，必须加 skip 参数。

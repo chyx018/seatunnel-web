@@ -21,6 +21,11 @@ server:
 spring:
   application:
     name: seatunnel
+  # 迁移：引擎 2.3.11 的 jar 里带着 hazelcast-client 配置，Boot 3 会据此自动建 Hazelcast 客户端
+  # 并尝试连集群（连不上直接启动失败）。控制台已改为 REST 调引擎，这里排除该自动配置。
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.hazelcast.HazelcastAutoConfiguration
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
   datasource:

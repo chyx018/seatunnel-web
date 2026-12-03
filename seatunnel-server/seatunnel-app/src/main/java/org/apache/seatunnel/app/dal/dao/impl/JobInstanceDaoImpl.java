@@ -30,7 +30,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import lombok.NonNull;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import java.util.Date;
 import java.util.List;

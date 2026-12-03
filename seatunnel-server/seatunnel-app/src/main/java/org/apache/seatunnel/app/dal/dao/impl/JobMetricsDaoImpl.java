@@ -24,7 +24,7 @@ import org.springframework.stereotype.Repository;
 
 import lombok.NonNull;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import java.util.List;
 

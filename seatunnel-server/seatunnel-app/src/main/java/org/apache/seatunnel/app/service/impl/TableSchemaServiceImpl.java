@@ -42,7 +42,7 @@ import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import java.io.IOException;
 import java.net.URL;
@@ -71,20 +71,29 @@ public class TableSchemaServiceImpl extends SeatunnelBaseServiceImpl
 
     public TableSchemaServiceImpl() throws IOException {
         Common.setStarter(true);
-        Set<PluginIdentifier> pluginIdentifiers =
-                SeaTunnelSinkPluginDiscovery.getAllSupportedPlugins(PluginType.SINK).keySet();
-        ArrayList<PluginIdentifier> pluginIdentifiersList = new ArrayList<>();
-        pluginIdentifiersList.addAll(pluginIdentifiers);
-        List<URL> pluginJarPaths =
-                new SeaTunnelSinkPluginDiscovery().getPluginJarPaths(pluginIdentifiersList);
-        if (!pluginJarPaths.isEmpty()) {
-            pluginJarPaths.addAll(FileUtils.searchJarFiles(Common.pluginRootDir()));
-            factory =
-                    new DataTypeConvertorFactory(
-                            new URLClassLoader(pluginJarPaths.toArray(new URL[0])));
-        } else {
-            factory = new DataTypeConvertorFactory();
+        // 迁移：原来靠扫描本地 config/plugin 目录装载 Sink 插件 jar。
+        // 3.x 下没有这套本地插件，目录不存在会 NPE；这里降级为无插件的默认转换器。
+        // 先用局部变量再赋给 final 字段，避免"final 字段可能被重复赋值"的编译错误。
+        DataTypeConvertorFactory created;
+        try {
+            Set<PluginIdentifier> pluginIdentifiers =
+                    SeaTunnelSinkPluginDiscovery.getAllSupportedPlugins(PluginType.SINK).keySet();
+            ArrayList<PluginIdentifier> pluginIdentifiersList = new ArrayList<>(pluginIdentifiers);
+            List<URL> pluginJarPaths =
+                    new SeaTunnelSinkPluginDiscovery().getPluginJarPaths(pluginIdentifiersList);
+            if (!pluginJarPaths.isEmpty()) {
+                pluginJarPaths.addAll(FileUtils.searchJarFiles(Common.pluginRootDir()));
+                created =
+                        new DataTypeConvertorFactory(
+                                new URLClassLoader(pluginJarPaths.toArray(new URL[0])));
+            } else {
+                created = new DataTypeConvertorFactory();
+            }
+        } catch (Exception e) {
+            log.warn("本地插件目录不可用，表结构推导降级为默认转换器: {}", e.toString());
+            created = new DataTypeConvertorFactory();
         }
+        this.factory = created;
     }
 
     @Override

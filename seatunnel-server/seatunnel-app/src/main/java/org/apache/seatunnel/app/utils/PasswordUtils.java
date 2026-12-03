@@ -19,7 +19,7 @@ package org.apache.seatunnel.app.utils;
 
 import org.springframework.util.DigestUtils;
 
-import javax.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotBlank;
 
 import java.nio.charset.StandardCharsets;
 

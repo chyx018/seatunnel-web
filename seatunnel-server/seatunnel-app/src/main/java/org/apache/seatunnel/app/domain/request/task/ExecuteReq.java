@@ -20,7 +20,7 @@ package org.apache.seatunnel.app.domain.request.task;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 
 import java.util.Date;
 import java.util.Map;

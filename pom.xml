@@ -45,7 +45,8 @@
         <revision>1.0.3-SNAPSHOT</revision>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
-        <java.version>1.8</java.version>
+        <java.version>17</java.version>
+        <!-- 迁移：JDK 8 → 17（Spring Boot 3.x 硬性要求） -->
 
         <!-- plugin -->
         <maven.deploy.skip>false</maven.deploy.skip>
@@ -64,8 +65,8 @@
         <maven-shade-plugin.version>3.3.0</maven-shade-plugin.version>
         <skipUT>false</skipUT>
         <!-- dependency -->
-        <jackson-databind.version>2.12.6</jackson-databind.version>
-        <jackson.version>2.12.7</jackson.version>
+        <jackson-databind.version>2.19.0</jackson-databind.version>
+        <jackson.version>2.19.0</jackson.version>
         <mysql.version>8.0.16</mysql.version>
         <h2.version>2.1.214</h2.version>
         <junit.version>5.9.0</junit.version>
@@ -90,14 +91,14 @@
         <maven-site-plugin.version>4.0.0-M16</maven-site-plugin.version>
         <versions-maven-plugin.version>2.14.1</versions-maven-plugin.version>
 
-        <spring-boot.version>2.7.18</spring-boot.version>
-        <spring.version>5.3.20</spring.version>
-        <spring.security.version>5.6.5</spring.security.version>
-        <mybatis-plus-boot-starter.version>3.5.12</mybatis-plus-boot-starter.version>
-        <druid-spring-boot-starter.version>1.2.9</druid-spring-boot-starter.version>
+        <spring-boot.version>3.5.16</spring-boot.version>
+        <spring.version>6.2.19</spring.version>
+        <spring.security.version>6.5.6</spring.security.version>
+        <mybatis-plus-boot-starter.version>3.5.9</mybatis-plus-boot-starter.version>
+        <druid-spring-boot-starter.version>1.2.24</druid-spring-boot-starter.version>
         <springfox-swagger.version>2.6.1</springfox-swagger.version>
         <swagger-annotations.version>1.5.10</swagger-annotations.version>
-        <hibernate.validator.version>6.2.2.Final</hibernate.validator.version>
+        <hibernate.validator.version>8.0.2.Final</hibernate.validator.version>
         <javax.annotation-api.version>1.3.2</javax.annotation-api.version>
         <jsoup.version>1.14.3</jsoup.version>
         <jwt.version>0.10.7</jwt.version>
@@ -108,17 +109,50 @@
         <hadoop-aws.version>3.1.4</hadoop-aws.version>
         <aws-java-sdk-bundle.version>1.11.271</aws-java-sdk-bundle.version>
         <spotless.version>2.29.0</spotless.version>
-        <logback.version>1.2.3</logback.version>
-        <log4j2.version>2.17.1</log4j2.version>
+        <logback.version>1.5.18</logback.version>
+        <log4j2.version>2.24.3</log4j2.version>
         <commons-logging.version>1.2</commons-logging.version>
         <log4j.version>1.2.17</log4j.version>
         <log4j-core.version>2.17.1</log4j-core.version>
-        <slf4j.version>1.7.36</slf4j.version>
+        <slf4j.version>2.0.16</slf4j.version>
         <skip.spotless>false</skip.spotless>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!--
+              迁移新增：MyBatis-Plus 的 boot3 starter 内部 import 了 spring-boot-dependencies:3.3.4，
+              会把 spring-boot-autoconfigure 拖成 3.3.4（与 spring-boot 3.5.16 混用会在运行期
+              报 ClassNotFoundException: TaskExecutorBuilder）。这里显式钉住核心包，
+              dependencyManagement 中先声明者生效，从而压过传递进来的旧 BOM。
+            -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-autoconfigure</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <!-- 迁移新增：用 Spring Framework BOM 把所有 spring-* 对齐到同一版本，
+                 否则 Security 会带进来 spring-core 6.2.12 与 spring-web 6.2.19 混用 -->
+            <!-- 迁移新增：Jackson 三个包统一到 2.19.0（Boot 3.5 的基线版本） -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework</groupId>
+                <artifactId>spring-framework-bom</artifactId>
+                <version>${spring.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <!-- ***************** slf4j & provider & bridges start ***************** -->
             <!-- Declare slf4j-api -->
             <dependency>
@@ -375,7 +409,7 @@
             </dependency>
             <dependency>
                 <groupId>com.alibaba</groupId>
-                <artifactId>druid-spring-boot-starter</artifactId>
+                <artifactId>druid-spring-boot-3-starter</artifactId>
                 <version>${druid-spring-boot-starter.version}</version>
             </dependency>
 
@@ -386,16 +420,6 @@
             </dependency>
 
             <!-- swagger -->
-            <dependency>
-                <groupId>io.springfox</groupId>
-                <artifactId>springfox-swagger2</artifactId>
-                <version>${springfox-swagger.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.springfox</groupId>
-                <artifactId>springfox-swagger-ui</artifactId>
-                <version>${springfox-swagger.version}</version>
-            </dependency>
             <dependency>
                 <groupId>io.swagger</groupId>
                 <artifactId>swagger-annotations</artifactId>

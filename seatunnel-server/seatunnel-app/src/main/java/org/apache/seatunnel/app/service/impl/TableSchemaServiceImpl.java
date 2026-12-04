@@ -32,9 +32,7 @@ import org.apache.seatunnel.app.service.IDatasourceService;
 import org.apache.seatunnel.app.service.ITableSchemaService;
 import org.apache.seatunnel.common.config.Common;
 import org.apache.seatunnel.common.constants.PluginType;
-import org.apache.seatunnel.common.utils.FileUtils;
 import org.apache.seatunnel.datasource.plugin.api.model.TableField;
-import org.apache.seatunnel.plugin.discovery.seatunnel.SeaTunnelSinkPluginDiscovery;
 import org.apache.seatunnel.server.common.SeatunnelErrorEnum;
 import org.apache.seatunnel.server.common.SeatunnelException;
 
@@ -45,8 +43,6 @@ import lombok.extern.slf4j.Slf4j;
 import jakarta.annotation.Resource;
 
 import java.io.IOException;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -71,29 +67,10 @@ public class TableSchemaServiceImpl extends SeatunnelBaseServiceImpl
 
     public TableSchemaServiceImpl() throws IOException {
         Common.setStarter(true);
-        // 迁移：原来靠扫描本地 config/plugin 目录装载 Sink 插件 jar。
-        // 3.x 下没有这套本地插件，目录不存在会 NPE；这里降级为无插件的默认转换器。
-        // 先用局部变量再赋给 final 字段，避免"final 字段可能被重复赋值"的编译错误。
-        DataTypeConvertorFactory created;
-        try {
-            Set<PluginIdentifier> pluginIdentifiers =
-                    SeaTunnelSinkPluginDiscovery.getAllSupportedPlugins(PluginType.SINK).keySet();
-            ArrayList<PluginIdentifier> pluginIdentifiersList = new ArrayList<>(pluginIdentifiers);
-            List<URL> pluginJarPaths =
-                    new SeaTunnelSinkPluginDiscovery().getPluginJarPaths(pluginIdentifiersList);
-            if (!pluginJarPaths.isEmpty()) {
-                pluginJarPaths.addAll(FileUtils.searchJarFiles(Common.pluginRootDir()));
-                created =
-                        new DataTypeConvertorFactory(
-                                new URLClassLoader(pluginJarPaths.toArray(new URL[0])));
-            } else {
-                created = new DataTypeConvertorFactory();
-            }
-        } catch (Exception e) {
-            log.warn("本地插件目录不可用，表结构推导降级为默认转换器: {}", e.toString());
-            created = new DataTypeConvertorFactory();
-        }
-        this.factory = created;
+        // 迁移：原实现从本地 config/plugin 目录装载 Sink 插件 jar，再用插件的 DataTypeConvertor
+        // 做类型映射。3.x 之后 Web 端不再持有连接器 jar（元数据走引擎 REST），这里直接用
+        // seatunnel-api 自带的默认转换器，不再需要类加载器。
+        this.factory = new DataTypeConvertorFactory();
     }
 
     @Override

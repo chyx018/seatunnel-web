@@ -161,7 +161,40 @@ H2 profile 回归也通过（11.5 秒启动）。
 - naive-ui 组件批量替换（`n-table`/`n-modal`/`n-form` 等），样式改用 `seatunnel-console/apps/web/src/styles.css` 的 token
 - **@antv/x6 画布原样保留**（这是 fork 最有价值的资产）
 
-### P6 打包与镜像 ⬜
+### P6 打包与镜像 🟡（依赖清理已完成一轮，镜像未做）
+
+**目标**：去掉 2.3.11 时代为"本地插件扫描"服务的重依赖，让 fat jar 能实际部署。
+
+清理动作：
+
+| 动作 | 影响 |
+|------|------|
+| 删除 `seatunnel-app` 里 40+ 个 `connector-*` 依赖 | 代码对 `org.apache.seatunnel.connectors.*` 的引用数 = 0；元数据已走引擎 REST，作业由引擎执行 |
+| 删除 `seatunnel-plugin-discovery` 依赖 + `PluginDiscoveryUtil` 类 | 该类是"扫本地 config/plugin 目录"的唯一入口，已无调用方 |
+| `TableSchemaServiceImpl` 构造器改为直接用 `DataTypeConvertorFactory()` | 不再需要 URLClassLoader 加载 Sink 插件 jar |
+| `seatunnel-engine-client` → `seatunnel-engine-core` | 只用到 `JobStatus`/`JobResult` 两个枚举，不再拉整套 Hazelcast 客户端 |
+| `engine-core` 排除 `seatunnel-hazelcast-shade` / `seatunnel-hazelcast` | 省 ~15 MB |
+| `seatunnel-common` 排除 `seatunnel-arrow` | Arrow 只在本地执行作业时用，省 ~17 MB |
+| 清理 `JobExecutorServiceImpl` 里 `ClientConfig` / `SeaTunnelClient` / `YamlSeaTunnelConfigBuilder` 等死 import | 编译期就会暴露，删掉后才能去掉对应依赖 |
+
+**实测**：`seatunnel-app-1.0.3-SNAPSHOT.jar` 从 **170.4 MB → 123.1 MB**（lib 数 190 → 170），
+删除 `target` 后全量重建 4 分钟，增量构建 45 秒。
+
+**剩余大头**（下一轮再动）：
+
+| 依赖 | 压缩后体积 | 说明 |
+|------|-----------|------|
+| `seatunnel-datasource-client` | 35.7 MB | 自家模块，shade 了 jackson/eclipse-collections/scala，解压后 102 MB，需要在它的 pom 里收窄 shade 范围 |
+| `seatunnel-transforms-v2` | 11.6 MB | `SchemaDerivationServiceImpl` 用了 `SQLTransform`，暂时删不掉 |
+| `byte-buddy` 8.8 MB + `assertj-core` | — | 测试库泄漏进运行时（`spring-boot-starter-test` 是 `provided` 但仍被打包），需要单独定位来源 |
+| `scala-library` 5.2 MB | — | 随 datasource-client / transforms 带进来 |
+
+**验证**（瘦身后重启，pg profile）：登录 ✅ / 连接器 46 source + 44 sink ✅ / 连接器表单 ✅ /
+数据源列表 ✅ / 库表浏览 ✅ / 表结构推导（`/job/table/schema`）✅ / 作业列表 ✅。
+
+> 构建注意：本机 `JAVA_HOME` 指向 JDK 8，跨模块打包要显式切 17；
+> Windows 下增量编译偶尔卡在删除旧 class（文件被占用），加
+> `-Dmaven.compiler.useIncrementalCompilation=false` 可绕过。
 
 - `seatunnel-web-dist` 的 assembly 描述符、`docker/` 里的 Dockerfile 换 JDK 17 基础镜像
 

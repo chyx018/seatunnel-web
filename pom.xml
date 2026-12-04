@@ -339,6 +339,17 @@
                 <version>${seatunnel-framework.version}</version>
             </dependency>
 
+            <!--
+              迁移新增：Web 端只用到 engine-core 里的 JobStatus / JobResult 枚举。
+              原来的 seatunnel-engine-client 会把 hazelcast-client + hazelcast-shade（约 15MB）
+              整条客户端栈拉进来，而 3.1.0 已经改走 REST，不需要 Hazelcast 协议。
+            -->
+            <dependency>
+                <groupId>org.apache.seatunnel</groupId>
+                <artifactId>seatunnel-engine-core</artifactId>
+                <version>${seatunnel-framework.version}</version>
+            </dependency>
+
             <dependency>
                 <groupId>com.google.auto.service</groupId>
                 <artifactId>auto-service</artifactId>

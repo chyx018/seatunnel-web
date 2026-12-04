@@ -62,9 +62,43 @@
                 </configuration>
             </plugin>
 
+            <!--
+              方案 B：保留 shade（保证 dist 目录下这个 jar 是自包含的），
+              但把 Web 端用不到的大块依赖排除掉。原样 shade 会把
+              eclipse-collections(35.8MB) / arrow(7.8MB) / scala(6.3MB) / netty(2.1MB)
+              一起打进来，解压后 102.6MB 里我们自己的类只有 0.2MB。
+              保留：seatunnel-api（含 shade 的 TypeReference）、guava、commons-lang3、
+              datasource-plugins-api、原始 jackson（保守起见）。
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
+                <configuration>
+                    <artifactSet>
+                        <excludes>
+                            <!-- 继承父 pom 对日志实现的排除（子配置会覆盖父配置，必须重写一遍） -->
+                            <exclude>org.slf4j:*</exclude>
+                            <exclude>ch.qos.logback:*</exclude>
+                            <exclude>log4j:*</exclude>
+                            <exclude>org.apache.logging.log4j:*</exclude>
+                            <exclude>commons-logging:*</exclude>
+                            <!-- 迁移新增：Web 端不执行作业，列式/函数式容器与 Scala 运行时都用不到 -->
+                            <exclude>org.eclipse.collections:*</exclude>
+                            <exclude>org.apache.arrow:*</exclude>
+                            <exclude>org.scala-lang:*</exclude>
+                            <exclude>io.netty:*</exclude>
+                            <exclude>org.checkerframework:*</exclude>
+                            <exclude>io.prometheus:*</exclude>
+                            <exclude>com.google.flatbuffers:*</exclude>
+                            <!--
+                              seatunnel-arrow 是个 17MB 的"胖"可选 jar，里面同时装着
+                              eclipse-collections(5664 个类) 和 arrow(904 个类)，
+                              单独排除 org.eclipse.collections 是排不掉的，必须整包排。
+                            -->
+                            <exclude>org.apache.seatunnel:seatunnel-arrow</exclude>
+                        </excludes>
+                    </artifactSet>
+                </configuration>
             </plugin>
         </plugins>
     </build>

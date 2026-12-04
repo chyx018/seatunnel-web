@@ -177,24 +177,41 @@ H2 profile 回归也通过（11.5 秒启动）。
 | `seatunnel-common` 排除 `seatunnel-arrow` | Arrow 只在本地执行作业时用，省 ~17 MB |
 | 清理 `JobExecutorServiceImpl` 里 `ClientConfig` / `SeaTunnelClient` / `YamlSeaTunnelConfigBuilder` 等死 import | 编译期就会暴露，删掉后才能去掉对应依赖 |
 | `spring-boot-starter-test` 由 `provided` 改为 `test` | 测试库（assertj/mockito/byte-buddy/junit）13.6 MB 不再进 fat jar |
+| `seatunnel-datasource-client` 保留 shade，但排除 Web 端不用的运行时 | 客户端 35.7 MB → 13.15 MB；应用 fat jar 109.5 MB → 86.9 MB |
 
-**实测**：`seatunnel-app-1.0.3-SNAPSHOT.jar` 从 **170.4 MB → 109.5 MB**（lib 数 190 → 151），
-删除 `target` 后全量重建 4 分钟，增量构建 45 秒。
+**实测**：`seatunnel-app-1.0.3-SNAPSHOT.jar` 从 **170.4 MB → 109.5 MB → 86.9 MB**，
+删除 `target` 后全量重建约 4 分钟，增量构建约 16 秒。
 
 其中 13.6 MB 来自测试库泄漏：`spring-boot-starter-test` 在 app 模块里是 `provided`，
 被 repackage 一起打进了 fat jar（assertj + mockito + byte-buddy 8.8MB + junit + hamcrest）。
-改成 `test` 作用域后这些依赖不再进包。
+改成 `test` 作用域后，应用 jar 中 `org/assertj/`、`net/bytebuddy/`、`org/junit/`、
+`org/mockito/`、`org/hamcrest/`、`org/objenesis/` 类数量均为 **0**。
 
-**剩余大头**（下一轮再动）：
+`datasource-client` 先验证了方案 A（完全移除 shade，客户端降到约 0.06 MB），再按方案 B
+保留自包含 jar，并排除 `eclipse-collections`、`arrow`、`scala`、`netty`、`prometheus`、
+`flatbuffers` 等运行时不用的依赖。`seatunnel-arrow` 自身是包含 Arrow 和 Eclipse Collections
+的胖 jar，必须按 artifact 整体排除，不能只排除类所属包。
+
+方案 B 产物检查：客户端 jar 中 `net/bytebuddy/`、`org/assertj/`、`org/eclipse/collections/`、
+`org/apache/arrow/`、`scala/`、`io/netty/` 类数量均为 **0**；插件动态加载仍通过
+`run/datasource/*-shaded.jar` 提供，不依赖客户端 shade 这些重型运行库。
+
+**剩余大头**：
 
 | 依赖 | 压缩后体积 | 说明 |
 |------|-----------|------|
-| `seatunnel-datasource-client` | 35.7 MB | 自家模块，shade 了 eclipse-collections(35.8MB 解压)/seatunnel-api/scala/arrow，解压后 102.6 MB，其中自己的类只有 0.2 MB |
 | `seatunnel-transforms-v2` | 11.6 MB | `SchemaDerivationServiceImpl` 用了 `SQLTransform`，暂时删不掉 |
-| `scala-library` 5.2 MB | — | 随 datasource-client / transforms 带进来 |
+| `scala-library` | 约 5.2 MB | 仍由 transforms 等模块带入 |
 
-**验证**（瘦身后重启，pg profile）：登录 ✅ / 连接器 46 source + 44 sink ✅ / 连接器表单 ✅ /
-数据源列表 ✅ / 库表浏览 ✅ / 表结构推导（`/job/table/schema`）✅ / 作业列表 ✅。
+**验证**（方案 B 产物，H2 profile 重启）：启动 ✅（14.1 秒）/ 登录 ✅ /
+连接器 46 source + 44 sink + 8 transform ✅ / 连接器表单 ✅ /
+数据源插件 14 个（11 JDBC/CDC + S3 + Kafka + ElasticSearch）✅ /
+`JDBC-Postgres` 动态表单 ✅ / 数据源列表 ✅ / 作业定义分页 ✅ / 用户分页 ✅。
+日志中没有因排除依赖导致的 `NoClassDefFoundError` / `NoSuchMethodError`；
+仅有未提供插件的 Console、MongoDB、FakeSource 可选类缺失警告。
+
+> PG profile 的启动验证需要本机 `SEATUNNEL_DB_PASSWORD`；默认值 `seatunnel` 不一定等于实际实例密码。
+> 不要把实际密码写入仓库，使用环境变量或命令行参数覆盖即可。
 
 > 构建注意：本机 `JAVA_HOME` 指向 JDK 8，跨模块打包要显式切 17；
 > Windows 下增量编译偶尔卡在删除旧 class（文件被占用），加

@@ -37,7 +37,7 @@ git log --reverse --stat b85d52b..HEAD
 | 连接器元数据 | 扫描本机插件目录、反射 2.3.11 `OptionRule` | **从引擎 `GET /option-rules` 拉取并还原** | `22b099a` |
 | API 文档 | springfox / Swagger 2 | **移除**（Boot 3 不兼容），仅保留 `swagger-annotations` | `e1e899b` |
 | 依赖体积 | fat jar 约 170.4 MB | **约 86.9 MB**（多轮瘦身） | `3accb41`、`a9f31f9`、`85477cd` |
-| 前端 | Vue 3.2 + naive-ui + @antv/x6 | **迁移已开始：Vue 3.5 + Vite 6 + Ant Design Vue；登录页、布局层（App/页头/侧栏/用户下拉）与数据源列表页已迁移，其余页面暂留 naive-ui** | 本轮 |
+| 前端 | Vue 3.2 + naive-ui + @antv/x6 | **迁移已开始：Vue 3.5 + Vite 6 + Ant Design Vue；登录页、布局层（App/页头/侧栏/用户下拉）、数据源列表与新建/编辑页、共享动态表单、DAG 节点配置与任务设置、虚拟表第二步已迁移，其余页面暂留 naive-ui** | 本轮 |
 | 镜像 / 分发包 | JDK 8 基础镜像、上游 assembly | **JDK 17 镜像已用 Kiri 构建/运行验证；安装包已解压启动验证** | 本轮修复 |
 
 ## 3. 各项修改详解
@@ -191,7 +191,7 @@ DAG 与指标同步适配：
 | JDK | **17+**（编译与运行） |
 | SeaTunnel Engine | **3.1.0**，HTTP API 可达；默认 `http://localhost:8090`，用 `SEATUNNEL_ENGINE_BASE_URL` 覆盖 |
 | 元数据库 | H2（内存，免安装）、PostgreSQL 16（`pg` profile）或 MySQL 8（默认 profile） |
-| 前端 | Node.js 20+（Vite 6）；登录页、布局层与数据源列表页已切 Ant Design Vue，其余页面仍为 naive-ui，命令与基线一致 |
+| 前端 | Node.js 20+（Vite 6）；登录页、布局层、数据源列表/新建/编辑、共享动态表单、DAG 节点配置与任务设置、虚拟表第二步已切 Ant Design Vue，其余页面仍为 naive-ui，命令与基线一致 |
 
 ### 5.2 启动方式的变化
 
@@ -223,14 +223,14 @@ DAG 与指标同步适配：
 | 安装包 | app 模块保留普通 jar 给 `libs/`，可执行包改为 `-exec.jar` | 解压 zip 后启动：UI 200、登录成功、46 个 source |
 | 打包脚本 | `build.sh code` 增加 `-Dmaven.test.skip=true` 和 spotless skip | 完整打包成功，产出约 287 MB zip/tar.gz |
 | Script 死代码 | 删除 `ScriptController`、3 个 Mapper/DAO/实体、5+5 个 DTO 和 3 个枚举 | 全量编译通过 |
-| 前端迁移 | Vue 3.2 → 3.5、Vite 4 → 6、引入 Ant Design Vue，登录页、布局层（App 根 ConfigProvider、dashboard 骨架、侧栏、页头菜单、用户下拉）与数据源列表页（Table/分页/选源弹窗/JSON 高亮）已迁移 | `npm run build:prod` 通过；浏览器验证登录、页头菜单跳转、侧栏折叠、深浅主题、DAG 页面布局、数据源列表的搜索/分页/参数弹窗/删除确认，控制台无新增告警 |
+| 前端迁移 | Vue 3.2 → 3.5、Vite 4 → 6、引入 Ant Design Vue，登录页、布局层（App 根 ConfigProvider、dashboard 骨架、侧栏、页头菜单、用户下拉）、数据源列表页（Table/分页/选源弹窗/JSON 高亮）、数据源新建/编辑页、共享 `components/dynamic-form` 及其调用方（DAG 节点配置、任务设置弹窗、虚拟表第二步）已迁移 | `npm run build:prod` 通过；浏览器验证登录、页头菜单跳转、侧栏折叠、深浅主题、DAG 页面布局、数据源列表的搜索/分页/参数弹窗/删除确认，控制台无新增告警 |
 
 ### 6.2 仍存在的限制
 
 | 项 | 现状 | 说明 |
 |---|---|---|
 | 连接器表单完整性 | 部分解决 | 已支持从 `connectors/` 反射枚举；没有对应 jar 的 3.1 新连接器仍会退化为文本，`valueConstraints` 不做前端校验 |
-| 前端 | 迁移中 | 登录页、布局层与数据源列表页已切 Ant Design Vue；数据源新建/编辑（依赖共享 `dynamic-form`）、任务、DAG、指标等页面仍使用 naive-ui，按功能域继续替换（MIGRATION P5） |
+| 前端 | 迁移中 | 登录页、布局层、数据源列表/新建/编辑、共享动态表单与 DAG 节点配置/任务设置、虚拟表第二步已切 Ant Design Vue；任务列表/实例、指标、用户管理、虚拟表其余步骤仍使用 naive-ui，按功能域继续替换（MIGRATION P5） |
 | 分发包内容 | 已验证启动 | zip/tar.gz 已解压并以 H2 profile 启动验证；连接器 jar 需按要求放入 `connectors/` |
 | 测试代码 | 仅编译 | `@LocalServerPort` 与 `javax.annotation.Nullable` 已修复，`mvn test-compile` 通过；打包与 CI 仍跳过测试执行（依赖外部服务） |
 
@@ -256,7 +256,7 @@ DAG 与指标同步适配：
 | 安装包启动 | 解压后 `java -cp conf;libs/*;datasource/*`：UI 200、登录、46 个 source |
 | Kiri 镜像 | `kiri build` 成功；容器 `-p 8831:8801` 启动，登录与 46 个 source 通过 |
 | 连接器枚举 | 放入 connector-fake jar 后，`string.fake.mode` 为 RANGE/TEMPLATE 下拉 |
-| 前端迁移 | `npm run build:prod` 通过；AntD 登录页、布局层与数据源列表页在浏览器中验证（登录、菜单跳转、侧栏折叠、深浅主题、DAG 页面、数据源搜索/分页/参数弹窗/删除确认），控制台无新增告警 |
+| 前端迁移 | `npm run build:prod` 通过；AntD 登录页、布局层、数据源列表/新建页、任务设置弹窗与 DAG 节点表单在浏览器中验证（登录、菜单跳转、侧栏折叠、深浅主题、数据源搜索/分页/参数弹窗/删除确认、表单必填校验与保存、动态表单的输入/下拉/穿梭框/单选/多选），控制台无新增告警 |
 
 ## 8. 相关文档
 

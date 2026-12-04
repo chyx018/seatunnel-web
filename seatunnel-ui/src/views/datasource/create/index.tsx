@@ -16,18 +16,19 @@
  */
 import { defineComponent, ref } from 'vue'
 import {
-  NSpace,
-  NBreadcrumb,
-  NBreadcrumbItem,
-  NForm,
-  useDialog,
-  NInput,
-  NButton,
-  NFormItemGi,
-  NGrid,
-  NDivider,
-  NCard
-} from 'naive-ui'
+  Breadcrumb,
+  BreadcrumbItem,
+  Button,
+  Card,
+  Col,
+  Divider,
+  Form,
+  FormItem,
+  Input,
+  Modal,
+  Row,
+  Space
+} from 'ant-design-vue'
 import { DynamicFormItem } from '@/components/dynamic-form/dynamic-form-item'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -41,8 +42,8 @@ const DatasourceCreate = defineComponent({
     const { t } = useI18n()
     const route = useRoute()
     const router = useRouter()
-    const dialog = useDialog()
     const showSourceModal = ref(false)
+    const showCloseConfirm = ref(false)
     const detailFormRef = ref(null)
 
     const { state, changeType, getFieldsValue, setFieldsValue, getFormItems } =
@@ -57,107 +58,118 @@ const DatasourceCreate = defineComponent({
     )
 
     const onClose = () => {
-      dialog.warning({
-        title: t('datasource.warning'),
-        content: t('datasource.close_confirm_tips'),
-        onPositiveClick: () => {
-          router.push({
-            name: 'datasource-list'
-          })
-        },
-        positiveText: t('datasource.confirm'),
-        negativeText: t('datasource.cancel')
+      showCloseConfirm.value = true
+    }
+
+    const onCloseConfirm = () => {
+      showCloseConfirm.value = false
+      router.push({
+        name: 'datasource-list'
       })
     }
 
     return () => (
-      <NSpace vertical>
-        <NCard>
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card>
           {{
-            header: () => <NBreadcrumb>
-              <NBreadcrumbItem onClick={onClose}>
-                {t('datasource.datasource')}
-              </NBreadcrumbItem>
-              <NBreadcrumbItem>
-                {t(
-                  route.params.id
-                    ? 'datasource.edit_datasource'
-                    : 'datasource.create_datasource'
-                )}
-              </NBreadcrumbItem>
-            </NBreadcrumb>,
-            'header-extra': () => <NSpace>
-              <NButton secondary type='primary' onClick={testConnect} loading={status.testing}>
-                {t('datasource.test_connect')}
-              </NButton>
-              <NButton secondary onClick={onClose}>
-                {t('datasource.cancel')}
-              </NButton>
-              <NButton type='success' onClick={createOrUpdate} loading={status.saving}>
-                {t('datasource.confirm')}
-              </NButton>
-            </NSpace>
+            title: () => (
+              <Breadcrumb>
+                <BreadcrumbItem onClick={onClose}>
+                  {t('datasource.datasource')}
+                </BreadcrumbItem>
+                <BreadcrumbItem>
+                  {t(
+                    route.params.id
+                      ? 'datasource.edit_datasource'
+                      : 'datasource.create_datasource'
+                  )}
+                </BreadcrumbItem>
+              </Breadcrumb>
+            ),
+            extra: () => (
+              <Space>
+                <Button
+                  type='primary'
+                  ghost
+                  onClick={testConnect}
+                  loading={status.testing}
+                >
+                  {t('datasource.test_connect')}
+                </Button>
+                <Button onClick={onClose}>{t('datasource.cancel')}</Button>
+                <Button
+                  type='primary'
+                  onClick={createOrUpdate}
+                  loading={status.saving}
+                >
+                  {t('datasource.confirm')}
+                </Button>
+              </Space>
+            )
           }}
-        </NCard>
-        <NCard>
-          <NForm
+        </Card>
+        <Card>
+          <Form
+            model={state.detailForm}
             rules={state.rules}
             ref={detailFormRef}
             class={styles['detail-content']}
           >
-            <NGrid xGap={10}>
-              <NFormItemGi
-                label={t('datasource.datasource_type')}
-                path='type'
-                show-require-mark
-                span={24}
-              >
-                <NSpace
-                  class={[
-                    styles.typeBox,
-                    !!route.params.id && styles.disabledBox
-                  ]}
+            <Row gutter={10}>
+              <Col span={24}>
+                <FormItem
+                  label={t('datasource.datasource_type')}
+                  name='type'
                 >
-                  <div>{state.detailForm.pluginName}</div>
-                  {!route.params.id && (
-                    <NButton
-                      text
-                      type='primary'
-                      onClick={() => void (showSourceModal.value = true)}
-                    >
-                      {t('datasource.select')}
-                    </NButton>
-                  )}
-                </NSpace>
-              </NFormItemGi>
-              <NFormItemGi
-                label={t('datasource.datasource_name')}
-                path='name'
-                show-require-mark
-                span={12}
-              >
-                <NInput
-                  class='input-data-source-name'
-                  v-model={[state.detailForm.datasourceName, 'value']}
-                  maxlength={60}
-                  placeholder={t('datasource.datasource_name_tips')}
-                />
-              </NFormItemGi>
-              <NFormItemGi
-                label={t('datasource.description')}
-                path='note'
-                span={12}
-              >
-                <NInput
-                  class='input-data-source-description'
-                  v-model={[state.detailForm.description, 'value']}
-                  type='textarea'
-                  placeholder={t('datasource.description_tips')}
-                  rows={1}
-                />
-              </NFormItemGi>
-            </NGrid>
-            <NDivider style={{ marginTop: '0px' }} />
+                  <Space
+                    class={[
+                      styles.typeBox,
+                      !!route.params.id && styles.disabledBox
+                    ]}
+                  >
+                    <div>{state.detailForm.pluginName}</div>
+                    {!route.params.id && (
+                      <Button
+                        type='link'
+                        onClick={() => void (showSourceModal.value = true)}
+                      >
+                        {t('datasource.select')}
+                      </Button>
+                    )}
+                  </Space>
+                </FormItem>
+              </Col>
+              <Col span={12}>
+                <FormItem
+                  label={t('datasource.datasource_name')}
+                  name='name'
+                >
+                  <Input
+                    class='input-data-source-name'
+                    value={state.detailForm.datasourceName}
+                    onUpdate:value={(value: string) =>
+                      (state.detailForm.datasourceName = value)
+                    }
+                    maxlength={60}
+                    placeholder={t('datasource.datasource_name_tips')}
+                  />
+                </FormItem>
+              </Col>
+              <Col span={12}>
+                <FormItem label={t('datasource.description')} name='note'>
+                  <Input.TextArea
+                    class='input-data-source-description'
+                    value={state.detailForm.description}
+                    onUpdate:value={(value: string) =>
+                      (state.detailForm.description = value)
+                    }
+                    placeholder={t('datasource.description_tips')}
+                    rows={1}
+                  />
+                </FormItem>
+              </Col>
+            </Row>
+            <Divider style={{ marginTop: '0px' }} />
             {state.formStructure.length > 0 && (
               <DynamicFormItem
                 model={state.detailForm}
@@ -166,8 +178,8 @@ const DatasourceCreate = defineComponent({
                 locales={state.locales}
               />
             )}
-          </NForm>
-        </NCard>
+          </Form>
+        </Card>
         <SourceModal
           show={showSourceModal.value}
           onChange={(type) => {
@@ -176,7 +188,17 @@ const DatasourceCreate = defineComponent({
           }}
           onCancel={() => void (showSourceModal.value = false)}
         />
-      </NSpace>
+        <Modal
+          open={showCloseConfirm.value}
+          title={t('datasource.warning')}
+          okText={t('datasource.confirm')}
+          cancelText={t('datasource.cancel')}
+          onOk={onCloseConfirm}
+          onCancel={() => void (showCloseConfirm.value = false)}
+        >
+          {t('datasource.close_confirm_tips')}
+        </Modal>
+      </Space>
     )
   }
 })

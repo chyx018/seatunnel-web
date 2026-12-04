@@ -27,7 +27,6 @@ import { useFormField } from '@/components/dynamic-form/use-form-field'
 import { useFormRequest } from '@/components/dynamic-form/use-form-request'
 import { useFormValidate } from '@/components/dynamic-form/use-form-validate'
 import { useFormStructure } from '@/components/dynamic-form/use-form-structure'
-import type { FormRules } from 'naive-ui'
 import type { ResponseBasic } from '@/service/types'
 
 export function useForm(type: string) {
@@ -47,15 +46,22 @@ export function useForm(type: string) {
     formStructure: [] as StructureItem[],
     locales: {},
     rules: {
+      // 源类型由路由参数决定，这里只用于显示必填星号
+      type: {
+        required: true,
+        validator: () => Promise.resolve()
+      },
       name: {
-        trigger: ['input'],
-        validator() {
-          if (!state.detailForm.datasourceName) {
-            return new Error(t('datasource.datasource_name_tips'))
-          }
-        }
+        required: true,
+        trigger: ['change'],
+        validator: () =>
+          state.detailForm.datasourceName
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(t('datasource.datasource_name_tips'))
+              )
       }
-    } as FormRules
+    }
   })
 
   const getFormItems = async (value: string) => {

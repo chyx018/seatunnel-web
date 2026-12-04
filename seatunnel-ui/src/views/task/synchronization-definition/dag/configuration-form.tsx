@@ -15,20 +15,21 @@
  * limitations under the License.
  */
 
-import { defineComponent, nextTick, PropType, ref, watchEffect } from 'vue'
+import { defineComponent, nextTick, PropType, ref } from 'vue'
 import {
-  NForm,
-  NFormItem,
-  NInput,
-  NSelect,
-  NSpace,
-  NRadioGroup,
-  NRadio,
-  NCheckboxGroup,
-  NCheckbox,
-  NSpin,
-  NTransfer
-} from 'naive-ui'
+  AutoComplete,
+  Checkbox,
+  CheckboxGroup,
+  Form,
+  FormItem,
+  Input,
+  Radio,
+  RadioGroup,
+  Select,
+  Space,
+  Spin,
+  Transfer
+} from 'ant-design-vue'
 import { DynamicFormItem } from '@/components/dynamic-form/dynamic-form-item'
 import { KINDS } from './config'
 import {
@@ -70,7 +71,6 @@ const ConfigurationForm = defineComponent({
     )
     const { t } = useI18n()
     const formRef = ref()
-    const transfer = ref()
 
     const onTableChange = (tableName: any) => {
       state.model.tableName = tableName
@@ -134,12 +134,6 @@ const ConfigurationForm = defineComponent({
         }
       })
     }
-    
-    // watchEffect(() => {
-    //   // Track the src input of the transfer and refresh the table name list when the input value change
-    //   let query = transfer?.value?.srcPattern
-    //   onTableSearch(query)      
-    // })
 
     expose({
       validate: async () => {
@@ -155,32 +149,34 @@ const ConfigurationForm = defineComponent({
     })
 
     return () => (
-      <NSpin show={state.loading}>
-        <NForm ref={formRef} model={state.model} rules={state.rules}>
-          <NFormItem
+      <Spin spinning={state.loading}>
+        <Form ref={formRef} model={state.model} rules={state.rules}>
+          <FormItem
             label={t('project.synchronization_definition.node_name')}
-            path='name'
+            name='name'
           >
-            <NInput
-              clearable
-              v-model={[state.model.name, 'value']}
+            <Input
+              allowClear
+              value={state.model.name}
+              onUpdate:value={(value: string) => (state.model.name = value)}
               placeholder={t(
                 'project.synchronization_definition.node_name_placeholder'
               )}
             />
-          </NFormItem>
+          </FormItem>
 
           {props.nodeType === 'source' && (
-            <NFormItem
+            <FormItem
               label={t('project.synchronization_definition.scene_mode')}
-              path='sceneMode'
+              name='sceneMode'
             >
-              <NSelect
-                filterable
+              <Select
+                showSearch
                 options={getSceneModeOptions(dagStore.getDagInfo.jobType, t)}
-                v-model={[state.model.sceneMode, 'value']}
-                onUpdateValue={(v) => {
+                value={state.model.sceneMode}
+                onChange={(v: any) => {
                   if (v !== state.model.sceneMode) {
+                    state.model.sceneMode = v
                     getDatasourceOptions(v)
                     state.model.datasourceInstanceId = null
                     state.model.database = null
@@ -191,21 +187,22 @@ const ConfigurationForm = defineComponent({
                   }
                 }}
               />
-            </NFormItem>
+            </FormItem>
           )}
 
           {props.nodeType !== 'transform' && (
-            <NFormItem
+            <FormItem
               label={t('project.synchronization_definition.source_name')}
-              path='datasourceInstanceId'
+              name='datasourceInstanceId'
             >
-              <NSelect
-                filterable
+              <Select
+                showSearch
                 loading={state.datasourceLoading}
                 options={state.datasourceOptions}
-                v-model={[state.model.datasourceInstanceId, 'value']}
-                onUpdateValue={(v, option) => {
+                value={state.model.datasourceInstanceId}
+                onChange={(v: any, option: any) => {
                   if (v !== state.model.datasourceInstanceId) {
+                    state.model.datasourceInstanceId = v
                     getDatabaseOptions(v, option)
                     state.model.database = null
                     state.model.tableName = null
@@ -213,123 +210,151 @@ const ConfigurationForm = defineComponent({
                   }
                 }}
               />
-            </NFormItem>
+            </FormItem>
           )}
 
           {props.nodeType !== 'transform' && (
-            <NFormItem
+            <FormItem
               label={t('project.synchronization_definition.database')}
-              path='database'
+              name='database'
             >
-              <NSelect
-                filterable
+              <Select
+                showSearch
                 loading={state.databaseLoading}
-                multiple={state.model.sceneMode === 'SPLIT_TABLE'}
+                mode={
+                  state.model.sceneMode === 'SPLIT_TABLE'
+                    ? 'multiple'
+                    : undefined
+                }
                 options={state.databaseOptions}
-                v-model={[state.model.database, 'value']}
-                onUpdateValue={(v) => {
+                value={state.model.database}
+                onChange={(v: any) => {
                   if (v !== state.model.database) {
+                    state.model.database = v
                     onDatabaseChange(v)
                     state.model.tableName = null
                   }
                 }}
               />
-            </NFormItem>
+            </FormItem>
           )}
 
           {dagStore.getDagInfo.jobType === 'DATA_INTEGRATION' &&
             (props.nodeType === 'sink' || props.nodeType === 'source') && (
-              <NFormItem
+              <FormItem
                 label={t('project.synchronization_definition.table_name')}
-                path='tableName'
+                name='tableName'
               >
-                <NSelect
-                  filterable
-                  loading={state.tableLoading}
-                  options={state.tableOptions}
-                  v-model={[state.model.tableName, 'value']}
-                  onUpdateValue={onTableChange}
-                  onSearch={onTableSearch}
-                  remote
-                  virtualScroll
-                  clearable
-                  tag={props.nodeType === 'sink'}
-                  showArrow={true}
-                  allowInput={props.nodeType === 'sink'}
-                  placeholder={t('project.synchronization_definition.target_name_tips')}
-                />
-              </NFormItem>
+                {props.nodeType === 'sink' ? (
+                  <AutoComplete
+                    allowClear
+                    loading={state.tableLoading}
+                    options={state.tableOptions}
+                    value={state.model.tableName ?? undefined}
+                    placeholder={t(
+                      'project.synchronization_definition.target_name_tips'
+                    )}
+                    onSearch={onTableSearch}
+                    onChange={(value: string) =>
+                      (state.model.tableName = value)
+                    }
+                    onSelect={(value: string) => onTableChange(value)}
+                  />
+                ) : (
+                  <Select
+                    showSearch
+                    filterOption={false}
+                    allowClear
+                    loading={state.tableLoading}
+                    options={state.tableOptions}
+                    value={state.model.tableName}
+                    placeholder={t(
+                      'project.synchronization_definition.target_name_tips'
+                    )}
+                    onSearch={onTableSearch}
+                    onChange={onTableChange}
+                  />
+                )}
+              </FormItem>
             )}
 
           {state.model.sceneMode === 'MULTIPLE_TABLE' && (
-            <NFormItem
+            <FormItem
               label={t('project.synchronization_definition.table_name')}
-              path='tableName'
+              name='tableName'
             >
-              <NTransfer
+              <Transfer
                 style={{ width: '100%' }}
-                ref={transfer}
-                filterable
-                sourceTitle={t('project.synchronization_definition.table_sync')}
-                targetTitle={t(
-                  'project.synchronization_definition.selected_table'
-                )}
-                options={state.tableOptions}
-                v-model={[state.model.tableName, 'value']}
-                onUpdateValue={onTableChange}
-                virtualScroll
+                showSearch
+                titles={[
+                  t('project.synchronization_definition.table_sync'),
+                  t('project.synchronization_definition.selected_table')
+                ]}
+                dataSource={state.tableOptions.map((option: TableOption) => ({
+                  key: option.value,
+                  title: option.label
+                }))}
+                targetKeys={(state.model.tableName as string[]) || []}
+                render={(item: any) => item.title}
+                onChange={(keys: string[]) => onTableChange(keys)}
               />
-            </NFormItem>
+            </FormItem>
           )}
 
           {props.transformType === 'FilterRowKind' && (
             <>
-              <NFormItem
+              <FormItem
                 label={t('project.synchronization_definition.kind')}
-                path='kind'
-                showFeedback={false}
-                showRequireMark
+                name='kind'
+                rules={[{ required: true, validator: () => Promise.resolve() }]}
               >
-                <NRadioGroup
-                  v-model={[state.model.kind, 'value']}
-                  name='model.kind'
+                <RadioGroup
+                  value={state.model.kind}
+                  onChange={(event: any) =>
+                    (state.model.kind = event.target.value)
+                  }
                 >
-                  <NSpace>
-                    <NRadio value={0}>
+                  <Space>
+                    <Radio value={0}>
                       {t('project.synchronization_definition.include_kind')}
-                    </NRadio>
-                    <NRadio value={1}>
+                    </Radio>
+                    <Radio value={1}>
                       {t('project.synchronization_definition.exclude_kind')}
-                    </NRadio>
-                  </NSpace>
-                </NRadioGroup>
-              </NFormItem>
-              <NFormItem showLabel={false} path='kinds'>
-                <NCheckboxGroup v-model={[state.model.kinds, 'value']}>
-                  <NSpace>
+                    </Radio>
+                  </Space>
+                </RadioGroup>
+              </FormItem>
+              <FormItem name='kinds'>
+                <CheckboxGroup
+                  value={state.model.kinds}
+                  onChange={(value: any) => (state.model.kinds = value)}
+                >
+                  <Space>
                     {KINDS.map((kind) => (
-                      <NCheckbox value={kind.value} label={kind.label} />
+                      <Checkbox value={kind.value}>{kind.label}</Checkbox>
                     ))}
-                  </NSpace>
-                </NCheckboxGroup>
-              </NFormItem>
+                  </Space>
+                </CheckboxGroup>
+              </FormItem>
             </>
           )}
 
           {props.transformType === 'Sql' && (
-            <NFormItem
+            <FormItem
               label={t('project.synchronization_definition.sql_content_label')}
-              path='query'
+              name='query'
             >
-              <NInput
-                v-model={[state.model.query, 'value']}
-                type="textarea"
-                clearable
+              <Input.TextArea
+                value={state.model.query}
+                onUpdate:value={(value: string) =>
+                  (state.model.query = value)
+                }
+                allowClear
                 placeholder={t(
                   'project.synchronization_definition.sql_content_label_placeholder'
                 )}
               />
-            </NFormItem>
+            </FormItem>
           )}
 
           {state.formStructure.length > 0 && (
@@ -340,8 +365,8 @@ const ConfigurationForm = defineComponent({
               locales={state.formLocales}
             />
           )}
-        </NForm>
-      </NSpin>
+        </Form>
+      </Spin>
     )
   }
 })

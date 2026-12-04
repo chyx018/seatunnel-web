@@ -164,7 +164,8 @@ export ST_WEB_BASEDIR_PATH=$PWD/run
 #### 2.5 运行前端
 
 前端迁移已开始：Vue 3.5 + Vite 6 + Ant Design Vue。登录页、布局层（App 根节点、页头菜单、侧边栏、
-用户下拉）与数据源列表页已迁移，其余页面暂用 naive-ui，后续按功能域逐步替换。
+用户下拉）、数据源列表与新建/编辑页、共享动态表单、DAG 节点配置与任务设置、虚拟表第二步已迁移，
+其余页面暂用 naive-ui，后续按功能域逐步替换。
 
 ```bash
 cd seatunnel-ui

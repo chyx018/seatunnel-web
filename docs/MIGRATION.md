@@ -171,7 +171,13 @@ H2 profile 回归也通过（11.5 秒启动）。
   `dataIndex` + `customRender`，分页交给 `Table` 的 `pagination`（`onChange` 里区分翻页与改每页条数）；
   选源类型弹窗 `components/source-modal` 改为 AntD `Modal`/`Tabs`/`TabPane`/`Empty`，
   参数 JSON 高亮改用 AntD `Typography.Text`
-- ⬜ 其余页面（数据源新建/编辑、任务、DAG、指标、用户管理）仍用 naive-ui，按域逐步替换
+- ✅ 共享动态表单已迁移：`components/dynamic-form/dynamic-form-item` 改为 AntD `Row`/`Col`/`FormItem` +
+  `Input`/`Input.Password`/`Input.TextArea`/`Select`，`use-form-validate` 输出的规则改成 AntD 形式
+  （触发时机 `input` → `change`，validator 返回 Promise）
+- ✅ 动态表单的调用方已一并迁移：数据源新建/编辑页（`views/datasource/create`）、
+  DAG 节点配置表单（`dag/configuration-form`：Select/AutoComplete/Transfer/Radio/Checkbox）、
+  DAG 任务设置弹窗（`dag/toolbar/task-setting-modal`）、虚拟表第二步（`views/virtual-tables/step-two-form`）
+- ⬜ 其余页面（任务列表/实例、指标、用户管理、虚拟表其余步骤）仍用 naive-ui，按域逐步替换
 - **@antv/x6 画布原样保留**（这是 fork 最有价值的资产）
 
 > 迁移期注意：`window.$message` 在 dashboard 内仍是 naive-ui 的实例，因为未迁移页面按 naive 语义传
@@ -180,7 +186,13 @@ H2 profile 回归也通过（11.5 秒启动）。
 > AntD 4.2.6 的 `Dropdown` 只实现了 `overlay`，`menu` 属性不会渲染菜单项；
 > `Table` 列的自定义渲染要用 `customRender({ text, record, index })`（不是 React 的 `render`）；
 > `Tabs` 没有 `items` 属性，仍要用 `TabPane` 子组件。
-> 数据源新建/编辑页依赖共享的 `components/dynamic-form`（任务 DAG、虚拟表也在用），需与这些页面一起迁移。
+> **表单 validator 必须返回 Promise**：AntD 会包装 `rule.validator`，只认返回的 Promise
+> （resolve 通过、reject 失败）；naive 那种"失败返回 `Error`、成功返回 `undefined`"的写法会让
+> `form.validate()` 永远不结束，同时控制台报 `` `callback` is deprecated ``。
+> `FormItem` 的 `required` 属性会额外注入一条必填规则，只想要星号时用
+> `rules={[{ required: true, validator: () => Promise.resolve() }]}`。
+> AntD 的 `Transfer` 要求 `targetKeys` 是数组，`null` 会在 setup 阶段抛错。
+> 自由输入的表名用 `AutoComplete`（naive 的 `tag` + `allowInput`）。
 
 ### P6 打包与镜像 ✅（安装包与镜像均已验证）
 

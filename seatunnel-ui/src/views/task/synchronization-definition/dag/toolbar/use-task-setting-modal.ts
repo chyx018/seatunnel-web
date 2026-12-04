@@ -26,7 +26,6 @@ import { taskDefinitionForm } from '@/service/sync-task-definition'
 import { updateSyncTaskDefinition } from '@/service/sync-task-definition'
 import { useRoute } from 'vue-router'
 import { omit } from 'lodash'
-import type { FormItemRule } from 'naive-ui'
 import type { SetupContext } from 'vue'
 
 export function useTaskSettingModal(ctx: SetupContext<'cancelModal'[]>) {
@@ -43,14 +42,15 @@ export function useTaskSettingModal(ctx: SetupContext<'cancelModal'[]>) {
     rules: {
       taskName: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (rule: FormItemRule, value: any) => {
-          if (!value) {
-            return Error(
-              t('project.synchronization_definition.task_name_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: any) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.task_name_validate')
+                )
+              )
       }
     },
     saving: false,

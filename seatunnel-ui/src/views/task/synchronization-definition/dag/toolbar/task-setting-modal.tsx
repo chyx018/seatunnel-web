@@ -17,7 +17,7 @@
 
 import { defineComponent, PropType, watch, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NForm, NFormItem, NInput, NSelect, NSpin } from 'naive-ui'
+import { Form, FormItem, Input, Select, Spin } from 'ant-design-vue'
 import { useTaskSettingModal } from './use-task-setting-modal'
 import { DynamicFormItem } from '@/components/dynamic-form/dynamic-form-item'
 import Modal from '@/components/modal'
@@ -61,41 +61,48 @@ const TaskSettingModal = defineComponent({
         onConfirm={onConfirmModel}
         confirmLoading={state.saving}
       >
-        <NSpin show={state.loading}>
-          <NForm model={state.model} rules={state.rules} ref={settingFormRef}>
-            <NFormItem
+        <Spin spinning={state.loading}>
+          <Form model={state.model} rules={state.rules} ref={settingFormRef}>
+            <FormItem
               label={t('project.synchronization_definition.task_name')}
-              path='taskName'
+              name='taskName'
             >
-              <NInput
-                v-model={[state.model.taskName, 'value']}
+              <Input
+                value={state.model.taskName}
+                onUpdate:value={(value: string) =>
+                  (state.model.taskName = value)
+                }
                 placeholder={t(
                   'project.synchronization_definition.task_name_placeholder'
                 )}
-                clearable
+                allowClear
               />
-            </NFormItem>
-            <NFormItem
+            </FormItem>
+            <FormItem
               label={t('project.synchronization_definition.description')}
-              path='description'
+              name='description'
             >
-              <NInput
-                v-model={[state.model.description, 'value']}
+              <Input
+                value={state.model.description}
+                onUpdate:value={(value: string) =>
+                  (state.model.description = value)
+                }
                 placeholder={t(
                   'project.synchronization_definition.description_placeholder'
                 )}
-                clearable
+                allowClear
               />
-            </NFormItem>
-            <NFormItem
+            </FormItem>
+            <FormItem
               label={t('project.synchronization_definition.engine')}
-              path='engine'
+              name='engine'
             >
-              <NSelect
-                v-model={[state.model.engine, 'value']}
+              <Select
+                value={state.model.engine}
+                onChange={(value: string) => (state.model.engine = value)}
                 options={[{ value: 'SeaTunnel', label: 'SeaTunnel' }]}
               />
-            </NFormItem>
+            </FormItem>
             {state.formStructure.length > 0 && (
               <DynamicFormItem
                 model={state.model}
@@ -103,8 +110,8 @@ const TaskSettingModal = defineComponent({
                 name={state.formName}
               />
             )}
-          </NForm>
-        </NSpin>
+          </Form>
+        </Spin>
       </Modal>
     )
   }

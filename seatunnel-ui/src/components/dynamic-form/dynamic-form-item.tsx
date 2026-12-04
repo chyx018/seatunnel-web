@@ -16,18 +16,9 @@
  */
 
 import { defineComponent } from 'vue'
-import {
-  NFormItemGi,
-  NGrid,
-  NInput,
-  NSelect,
-  NCheckboxGroup,
-  NSpace,
-  NCheckbox
-} from 'naive-ui'
+import { Col, FormItem, Input, Row, Select } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import type { PropType } from 'vue'
-import type { SelectOption } from 'naive-ui'
 
 const props = {
   formStructure: {
@@ -84,91 +75,106 @@ const DynamicFormItem = defineComponent({
     }
   },
   render() {
+    const model = this.model as any
+
     return (
-      <NGrid xGap={10}>
+      <Row gutter={10}>
         {(this.formStructure as Array<any>).map((f) => {
+          if (
+            f.show &&
+            !this.formItemDisabled(model[f.show.field], f.show.value)
+          ) {
+            return null
+          }
+
+          const fieldClass = `dynamic-form_${this.formatClass(
+            this.name,
+            f.field
+          )}`
+
           return (
-            (f.show
-              ? this.formItemDisabled(
-                  (this.model as any)[f.show.field],
-                  f.show.value
-                )
-              : true) && (
-              <NFormItemGi
-                label={this.t(this.getTranslation(this.name, f.label, 'value') || this.t(f.label))}
-                path={f.field}
-                span={f.span || 24}
+            <Col span={f.span || 24} key={f.field}>
+              <FormItem
+                label={this.t(
+                  this.getTranslation(this.name, f.label, 'value') ||
+                    this.t(f.label)
+                )}
+                name={f.field}
               >
-                {f.type === 'input' && (
-                  <NInput
-                    class={`dynamic-form_${this.formatClass(
-                      this.name,
-                      f.field
-                    )}`}
-                    placeholder={
-                      f.placeholder 
-                        ? (this.getTranslation(this.name, f.label, 'placeholder') || this.t(f.placeholder))
-                        : ''
-                    }
-                    v-model={[(this.model as any)[f.field], 'value']}
-                    clearable={f.clearable}
-                    type={f.inputType}
-                    rows={f.row ? f.row : 4}
+                {f.type === 'input' &&
+                  (f.inputType === 'textarea' ? (
+                    <Input.TextArea
+                      class={fieldClass}
+                      placeholder={
+                        f.placeholder
+                          ? this.getTranslation(
+                              this.name,
+                              f.label,
+                              'placeholder'
+                            ) || this.t(f.placeholder)
+                          : ''
+                      }
+                      value={model[f.field]}
+                      onUpdate:value={(value: string) =>
+                        (model[f.field] = value)
+                      }
+                      allowClear={f.clearable}
+                      rows={4}
+                    />
+                  ) : f.inputType === 'password' ? (
+                    <Input.Password
+                      class={fieldClass}
+                      placeholder={
+                        f.placeholder
+                          ? this.getTranslation(
+                              this.name,
+                              f.label,
+                              'placeholder'
+                            ) || this.t(f.placeholder)
+                          : ''
+                      }
+                      value={model[f.field]}
+                      onUpdate:value={(value: string) =>
+                        (model[f.field] = value)
+                      }
+                      allowClear={f.clearable}
+                    />
+                  ) : (
+                    <Input
+                      class={fieldClass}
+                      placeholder={
+                        f.placeholder
+                          ? this.getTranslation(
+                              this.name,
+                              f.label,
+                              'placeholder'
+                            ) || this.t(f.placeholder)
+                          : ''
+                      }
+                      value={model[f.field]}
+                      onUpdate:value={(value: string) =>
+                        (model[f.field] = value)
+                      }
+                      allowClear={f.clearable}
+                    />
+                  ))}
+                {f.type === 'select' && (
+                  <Select
+                    class={fieldClass}
+                    placeholder={f.placeholder ? this.t(f.placeholder) : ''}
+                    value={model[f.field]}
+                    onChange={(value: any) => (model[f.field] = value)}
+                    options={f.options.map((o: any) => ({
+                      label: this.t(o.label as string),
+                      value: o.value
+                    }))}
                   />
                 )}
-                {f.type === 'select' &&
-                  (f.show
-                    ? this.formItemDisabled(
-                        (this.model as any)[f.show.field],
-                        f.show.value
-                      )
-                    : true) && (
-                    <NSelect
-                      class={`dynamic-form_${this.formatClass(
-                        this.name,
-                        f.field
-                      )}`}
-                      placeholder={f.placeholder ? this.t(f.placeholder) : ''}
-                      v-model={[(this.model as any)[f.field], 'value']}
-                      options={
-                        f.options.map((o: SelectOption) => {
-                          return {
-                            label: this.t(o.label as string),
-                            value: o.value
-                          }
-                        })
-                      }
-                    />
-                  )}
-                {f.type === 'checkbox' &&
-                  (f.show
-                    ? this.formItemDisabled(
-                        (this.model as any)[f.show.field],
-                        f.show.value
-                      )
-                    : true) && (
-                    <NCheckboxGroup
-                      class={`dynamic-form_${this.formatClass(
-                        this.name,
-                        f.field
-                      )}`}
-                      v-model={[(this.model as any)[f.field], 'value']}
-                    >
-                      <NSpace vertical={f.vertical}>
-                        {f.options.map((o: any) => (
-                          <NCheckbox
-                            label={this.t(o.label as string)}
-                            value={o.value}
-                          />
-                        ))}
-                      </NSpace>
-                    </NCheckboxGroup>
-                  )}
-              </NFormItemGi>
-            )
+              </FormItem>
+            </Col>
           )
         })}
-      </NGrid>
+      </Row>
     )
   }
 })

@@ -33,7 +33,6 @@ import {
 } from '@/service/sync-task-definition'
 import { useSynchronizationDefinitionStore } from '@/store/synchronization-definition'
 import type { NodeType, TableOption, State } from './types'
-import type { SelectOption } from 'naive-ui'
 
 export const useConfigurationForm = (
   nodeType: NodeType,
@@ -93,82 +92,93 @@ export const useConfigurationForm = (
     rules: {
       name: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (ignore: any, value: string) => {
-          if (!value) {
-            return new Error(
-              t('project.synchronization_definition.node_name_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: string) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.node_name_validate')
+                )
+              )
       },
       datasourceInstanceId: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (ignore: any, value: string) => {
-          if (!value) {
-            return new Error(
-              t('project.synchronization_definition.source_name_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: string) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.source_name_validate')
+                )
+              )
       },
       sceneMode: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (ignore: any, value: string) => {
-          if (!value) {
-            return new Error(
-              t('project.synchronization_definition.scene_mode_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: string) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.scene_mode_validate')
+                )
+              )
       },
       database: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (ignore: any, value: string) => {
-          if (!value) {
-            return new Error(
-              t('project.synchronization_definition.database_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: string) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.database_validate')
+                )
+              )
       },
       tableName: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (ignore: any, value: string) => {
-          if (!value) {
-            return new Error(
-              t('project.synchronization_definition.table_name_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: string) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.table_name_validate')
+                )
+              )
       },
       kinds: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: () => {
-          if (state.model.kinds.length === 0) {
-            return new Error(
-              state.model.kind
-                ? t('project.synchronization_definition.exclude_kind_validate')
-                : t('project.synchronization_definition.include_kind_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: () =>
+          state.model.kinds.length > 0
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  state.model.kind
+                    ? t(
+                        'project.synchronization_definition.exclude_kind_validate'
+                      )
+                    : t(
+                        'project.synchronization_definition.include_kind_validate'
+                      )
+                )
+              )
       },
       query: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (ignore: any, value: string) => {
-          if (!value) {
-            return new Error(
-              t('project.synchronization_definition.query_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: string) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.query_validate')
+                )
+              )
       },
     }
   })

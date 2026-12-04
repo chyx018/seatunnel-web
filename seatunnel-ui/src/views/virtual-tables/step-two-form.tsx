@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 import { defineComponent, reactive, ref } from 'vue'
-import { NForm } from 'naive-ui'
+import { Form } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { DynamicFormItem } from '@/components/dynamic-form/dynamic-form-item'
 import { StructureItem } from '@/store/datasource/form-structures'
@@ -94,12 +94,11 @@ const StepTwoForm = defineComponent({
     })
 
     return () => (
-      <NForm
+      <Form
         rules={state.rules}
         ref={stepTwoFormRef}
-        require-mark-placement='left'
         model={state.detailForm}
-        labelWidth={100}
+        labelCol={{ style: { width: '100px' } }}
       >
         {state.formStructure.length > 0 && (
           <DynamicFormItem
@@ -109,7 +108,7 @@ const StepTwoForm = defineComponent({
             locales={state.locales}
           />
         )}
-      </NForm>
+      </Form>
     )
   }
 })

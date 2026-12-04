@@ -15,45 +15,64 @@
  * limitations under the License.
  */
 
-import type { FormItemRule } from 'naive-ui'
+import type { Rule } from 'ant-design-vue/es/form'
+
+// 后端下发的是 naive 的触发时机，AntD 只认 change / blur
+const TRIGGER_MAP: { [key: string]: string } = {
+  input: 'change',
+  change: 'change',
+  blur: 'blur',
+  focus: 'focus'
+}
+
+const toAntdTrigger = (trigger: string | string[] | undefined) => {
+  const triggers = Array.isArray(trigger) ? trigger : trigger ? [trigger] : []
+  return triggers.map((item: string) => TRIGGER_MAP[item] ?? item)
+}
+
+// AntD 会包装 validator，只认返回的 Promise：resolve 表示通过，reject 表示失败
+const toAntdValidator =
+  (validator: (value: any) => Error | undefined) =>
+  (_rule: any, value: any) => {
+    const error = validator(value)
+    return error ? Promise.reject(error) : Promise.resolve()
+  }
 
 export function useFormValidate(forms: Array<any>, model: any, t: any) {
-  const validate: any = {}
+  const validate: { [field: string]: Rule } = {}
 
-  const setValidate = (validate: any, field: string): object => {
+  const setValidate = (formValidate: any, field: string): Rule => {
     const data: any = {
-      required: validate.required,
-      trigger: validate.trigger
+      required: formValidate.required,
+      trigger: toAntdTrigger(formValidate.trigger)
     }
 
-    if (validate.type === 'non-empty') {
-      data['validator'] = (rule: FormItemRule, value: string) => {
-        if (!model[field]) {
-          return Error(t(validate.message))
-        }
-      }
-    } else if (validate.type === 'union-non-empty') {
-      const fields = validate.fields.splice(
-        validate.fields.findIndex((f: any) => f !== field),
+    if (formValidate.type === 'non-empty') {
+      data.validator = toAntdValidator(() =>
+        model[field] ? undefined : Error(t(formValidate.message))
+      )
+    } else if (formValidate.type === 'union-non-empty') {
+      const fields = formValidate.fields.splice(
+        formValidate.fields.findIndex((f: any) => f !== field),
         1
       )
-      data['validator'] = (rule: FormItemRule, value: string) => {
+      data.validator = toAntdValidator((value: string) => {
         const fieldsValidate = fields.map((f: string) => !!model[f])
-        if (!value && fieldsValidate.includes(true)) {
-          return Error(t(validate.message))
-        }
-      }
-    } else if (validate.type === 'mutually-exclusive') {
-      const fields = validate.fields.splice(
-        validate.fields.findIndex((f: any) => f !== field),
+        return !value && fieldsValidate.includes(true)
+          ? Error(t(formValidate.message))
+          : undefined
+      })
+    } else if (formValidate.type === 'mutually-exclusive') {
+      const fields = formValidate.fields.splice(
+        formValidate.fields.findIndex((f: any) => f !== field),
         1
       )
-      data['validator'] = (rule: FormItemRule, value: string) => {
+      data.validator = toAntdValidator((value: string) => {
         const fieldsValidate = fields.map((f: string) => !!model[f])
-        if (value && fieldsValidate.indexOf(false) < 0) {
-          return Error(t(validate.message))
-        }
-      }
+        return value && fieldsValidate.indexOf(false) < 0
+          ? Error(t(formValidate.message))
+          : undefined
+      })
     }
 
     return data

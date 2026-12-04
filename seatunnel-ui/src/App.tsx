@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { defineComponent, computed, watch, ref } from 'vue'
+import { defineComponent, computed, watch } from 'vue'
 import {
   NConfigProvider,
   NMessageProvider,
@@ -26,12 +26,14 @@ import {
   zhCN,
   enUS
 } from 'naive-ui'
+import { ConfigProvider as AntdConfigProvider, theme as antdTheme } from 'ant-design-vue'
+import antdEnUS from 'ant-design-vue/es/locale/en_US'
+import antdZhCN from 'ant-design-vue/es/locale/zh_CN'
 import { useThemeStore } from '@/store/theme'
 import { useSettingStore } from '@/store/setting'
 import { useI18n } from 'vue-i18n'
 import themeList from '@/themes'
 import type { GlobalThemeOverrides } from 'naive-ui'
-import type { Ref } from 'vue'
 import type { CustomThemeCommonVars, ThemeCommonVars } from 'naive-ui/es/config-provider/src/interface'
 
 const App = defineComponent({
@@ -61,29 +63,55 @@ const App = defineComponent({
       }
     )
 
+    const antdThemeConfig = computed(() => {
+      const isDark = themeStore.getDarkTheme
+      const { primaryColor, bodyColor } = themeList[isDark ? 'dark' : 'light'].common
+      return {
+        algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+        token: {
+          colorPrimary: primaryColor,
+          colorBgLayout: bodyColor,
+          borderRadius: settingStore.getFilletValue
+        },
+        components: {
+          // AntD 的页头/侧栏默认是深色，这里对齐 naive-ui 的 cardColor
+          Layout: {
+            colorBgHeader: isDark ? '#18181c' : '#ffffff',
+            colorBgTrigger: isDark ? '#18181c' : '#ffffff'
+          }
+        }
+      }
+    })
+
     return {
       settingStore,
       currentTheme,
       themeOverrides,
-      themeList
+      themeList,
+      antdThemeConfig
     }
   },
   render() {
     return (
-      <NConfigProvider
-        theme={this.currentTheme}
-        theme-overrides={this.themeOverrides}
-        date-locale={
-          this.settingStore.getLocales === 'zh_CN' ? dateZhCN : dateEnUS
-        }
-        locale={this.settingStore.getLocales === 'zh_CN' ? zhCN : enUS}
+      <AntdConfigProvider
+        locale={this.settingStore.getLocales === 'zh_CN' ? antdZhCN : antdEnUS}
+        theme={this.antdThemeConfig}
       >
-        <NMessageProvider>
-          <NDialogProvider>
-            <router-view />
-          </NDialogProvider>
-        </NMessageProvider>
-      </NConfigProvider>
+        <NConfigProvider
+          theme={this.currentTheme}
+          theme-overrides={this.themeOverrides}
+          date-locale={
+            this.settingStore.getLocales === 'zh_CN' ? dateZhCN : dateEnUS
+          }
+          locale={this.settingStore.getLocales === 'zh_CN' ? zhCN : enUS}
+        >
+          <NMessageProvider>
+            <NDialogProvider>
+              <router-view />
+            </NDialogProvider>
+          </NMessageProvider>
+        </NConfigProvider>
+      </AntdConfigProvider>
     )
   }
 })

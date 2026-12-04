@@ -164,8 +164,16 @@ H2 profile 回归也通过（11.5 秒启动）。
 - ✅ 构建栈升级：Vue 3.2 → 3.5，Vite 4 → 6，TypeScript 4.9 → 5.7
 - ✅ 引入 Ant Design Vue 4，`main.ts` 注册组件并接管 `window.$message`
 - ✅ 登录页 `views/login/index.tsx` 已改为 AntD Form/Input/Select/Checkbox/Button
+- ✅ 布局层已迁移：`App.tsx` 外层加 AntD `ConfigProvider`（主题 token 跟随 `themes/modules/*` 与圆角设置、
+  深色走 `darkAlgorithm`、locale 跟随设置），`layouts/dashboard` 的骨架、侧边栏、页头菜单、用户下拉
+  改为 AntD `Layout`/`Menu`/`Dropdown`；图标换成 `@ant-design/icons-vue`
 - ⬜ 其余页面（任务、数据源、DAG、指标、用户管理）仍用 naive-ui，按域逐步替换
 - **@antv/x6 画布原样保留**（这是 fork 最有价值的资产）
+
+> 迁移期注意：`window.$message` 在 dashboard 内仍是 naive-ui 的实例，因为未迁移页面按 naive 语义传
+> 第二参数（如 `{ duration: 0, closable: true }`，AntD 的 message 不支持 `closable`）。
+> 这些页面迁移时需要一并改成 AntD 的 `message.xxx({ content, duration })`。
+> AntD 4.2.6 的 `Dropdown` 只实现了 `overlay`，`menu` 属性不会渲染菜单项。
 
 ### P6 打包与镜像 ✅（安装包与镜像均已验证）
 

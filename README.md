@@ -171,8 +171,9 @@ export ST_WEB_BASEDIR_PATH=$PWD/run
 
 #### 2.5 Run the frontend
 
-The frontend migration has started: Vue 3.5 + Vite 6 + Ant Design Vue. The login page is migrated;
-the remaining views still use naive-ui and will be replaced domain by domain.
+The frontend migration has started: Vue 3.5 + Vite 6 + Ant Design Vue. The login page and the layout
+layer (app root, header menu, sidebar, user dropdown) are migrated; the remaining views still use
+naive-ui and will be replaced domain by domain.
 
 ```bash
 cd seatunnel-ui

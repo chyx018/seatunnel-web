@@ -15,35 +15,30 @@
  * limitations under the License.
  */
 
-import { reactive, h } from 'vue'
-import { NEllipsis } from 'naive-ui'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export function useMenu() {
   const { t } = useI18n()
 
-  const menuOptions = [
+  const menuOptions = computed(() => [
     {
-      label: () => h(NEllipsis, null, { default: () => t('menu.tasks') }),
-      key: 'tasks'
+      key: 'tasks',
+      label: t('menu.tasks')
     },
     {
-      label: () => h(NEllipsis, null, { default: () => t('menu.datasource') }),
-      key: 'datasource'
+      key: 'datasource',
+      label: t('menu.datasource')
     },
     {
-      label: () => h(NEllipsis, null, { default: () => t('menu.virtual_tables') }),
-      key: 'virtual-tables'
+      key: 'virtual-tables',
+      label: t('menu.virtual_tables')
     },
     {
-      label: () => h(NEllipsis, null, { default: () => t('menu.user_manage') }),
-      key: 'user-manage'
+      key: 'user-manage',
+      label: t('menu.user_manage')
     }
-  ]
+  ])
 
-  const state = reactive({
-    menuOptions
-  })
-
-  return { state }
+  return { menuOptions }
 }

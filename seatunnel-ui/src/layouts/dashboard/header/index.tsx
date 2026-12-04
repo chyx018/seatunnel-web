@@ -16,22 +16,19 @@
  */
 
 import { defineComponent } from 'vue'
-import { NSpace } from 'naive-ui'
 import Logo from './logo'
 import Menu from './menu'
 import User from './user'
 
 const Header = defineComponent({
-  setup() {},
+  name: 'Header',
   render() {
     return (
-      <NSpace justify='space-between' class='h-16 border-gray-200'>
-        <NSpace>
-          <Logo />
-          <Menu />
-        </NSpace>
+      <div class='flex items-center h-full'>
+        <Logo />
+        <Menu />
         <User />
-      </NSpace>
+      </div>
     )
   }
 })

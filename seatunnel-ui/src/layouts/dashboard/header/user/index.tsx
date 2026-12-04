@@ -15,73 +15,70 @@
  * limitations under the License.
  */
 
-import { Component, defineComponent, h } from 'vue'
-import { NSpace, NDropdown, NIcon, NButton } from 'naive-ui'
+import { defineComponent, h } from 'vue'
+import { Button, Dropdown, Menu, Space } from 'ant-design-vue'
 import { useUserDropdown } from './use-user-dropdown'
 import { useUserStore } from '@/store/user'
-import { DownOutlined, LogoutOutlined, QuestionCircleOutlined, SettingOutlined, UserOutlined } from '@vicons/antd'
+import {
+  DownOutlined,
+  LogoutOutlined,
+  QuestionCircleOutlined,
+  SettingOutlined,
+  UserOutlined
+} from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import type { UserDetail } from '@/service/user/types'
 
 const User = defineComponent({
+  name: 'User',
   setup() {
     const { handleSelect } = useUserDropdown()
     const { t } = useI18n()
     const userDetail = useUserStore()
 
-    const renderIcon = (icon: Component) => {
-      return () => {
-        return h(NIcon, null, {
-          default: () => h(icon)
-        })
-      }
-    }
-
     return {
       t,
       handleSelect,
-      userDetail,
-      renderIcon
+      userDetail
     }
   },
   render() {
+    const items = [
+      {
+        key: 'help',
+        label: this.t('menu.help'),
+        icon: () => h(QuestionCircleOutlined)
+      },
+      {
+        key: 'setting',
+        label: this.t('menu.setting'),
+        icon: () => h(SettingOutlined)
+      },
+      {
+        key: 'logout',
+        label: this.t('menu.logout'),
+        icon: () => h(LogoutOutlined)
+      }
+    ]
+
     return (
-      <NSpace
-        justify='end'
-        align='center'
-        class='h-16 mr-12'
-        style={{ cursor: 'pointer' }}
+      <Dropdown
+        trigger={['click']}
+        overlay={
+          <Menu
+            items={items}
+            onClick={({ key }: { key: string }) => this.handleSelect(key)}
+          />
+        }
       >
-        <NDropdown
-          trigger='click'
-          options={[
-            {
-              key: 'help',
-              label: this.t('menu.help'),
-              icon: this.renderIcon(QuestionCircleOutlined)
-            },
-            {
-              key: 'setting',
-              label: this.t('menu.setting'),
-              icon: this.renderIcon(SettingOutlined)
-            },
-            {
-              key: 'logout',
-              label: this.t('menu.logout'),
-              icon: this.renderIcon(LogoutOutlined)
-            }
-          ]}
-          onSelect={this.handleSelect}
-        >
-          <NButton text>
-            <NSpace>
-              <NIcon component={UserOutlined} />
-              <span>{(this.userDetail.getUserInfo as UserDetail).name}</span>
-              <NIcon component={DownOutlined} />
-            </NSpace>
-          </NButton>
-        </NDropdown>
-      </NSpace>
+        <Button type='text'>
+          <Space>
+            <UserOutlined />
+            <span>{(this.userDetail.getUserInfo as UserDetail).name}</span>
+            <DownOutlined />
+          </Space>
+        </Button>
+      </Dropdown>
     )
   }
 })

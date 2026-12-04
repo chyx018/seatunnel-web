@@ -16,15 +16,14 @@
  */
 
 import { defineComponent } from 'vue'
-import { NSpace } from 'naive-ui'
 
 const Logo = defineComponent({
-  setup() {},
+  name: 'Logo',
   render() {
     return (
-      <NSpace justify='start' align='center' class='h-16 w-48 ml-12'>
+      <div class='flex items-center h-full w-48'>
         <h2 class='text-2xl font-bold'>SeaTunnel</h2>
-      </NSpace>
+      </div>
     )
   }
 })

@@ -15,18 +15,19 @@
  * limitations under the License.
  */
 
-import { defineComponent, toRefs, ref, watch } from 'vue'
-import { NMenu, NSpace } from 'naive-ui'
+import { defineComponent, ref, watch } from 'vue'
+import { Menu as AntdMenu } from 'ant-design-vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useMenu } from './use-menu'
 
 const Menu = defineComponent({
+  name: 'Menu',
   setup() {
-    const { state } = useMenu()
+    const { menuOptions } = useMenu()
     const router = useRouter()
     const route = useRoute()
 
-    const handleMenuClick = (key: string) => {
+    const handleMenuClick = ({ key }: { key: string }) => {
       router.push({ path: `/${key}` })
     }
 
@@ -40,21 +41,20 @@ const Menu = defineComponent({
     )
 
     return {
-      ...toRefs(state),
+      menuOptions,
       handleMenuClick,
       menuKey
     }
   },
   render() {
     return (
-      <NSpace align='center' class='h-16'>
-        <NMenu
-          value={this.menuKey}
-          mode='horizontal'
-          options={this.menuOptions}
-          onUpdateValue={this.handleMenuClick}
-        />
-      </NSpace>
+      <AntdMenu
+        mode='horizontal'
+        style={{ flex: 1, minWidth: 0 }}
+        selectedKeys={[this.menuKey]}
+        items={this.menuOptions}
+        onClick={this.handleMenuClick}
+      />
     )
   }
 })

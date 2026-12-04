@@ -15,22 +15,15 @@
  * limitations under the License.
  */
 
-import { defineComponent, ref, PropType, onMounted, watch, h } from 'vue'
-import { NLayoutSider, NMenu, NIcon, NDropdown, NEllipsis } from 'naive-ui'
-import { useThemeStore } from '@/store/theme'
-import styles from './index.module.scss'
-import { PartitionOutlined, ProjectOutlined, RightOutlined } from '@vicons/antd'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { MenuOption } from 'naive-ui'
+import { defineComponent, ref, computed, PropType } from 'vue'
+import { LayoutSider, Menu } from 'ant-design-vue'
+import { LeftOutlined, RightOutlined } from '@ant-design/icons-vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
 const Sidebar = defineComponent({
   name: 'Sidebar',
   props: {
-    sideMenuOptions: {
-      type: Array as PropType<any>,
-      default: []
-    },
     sideKey: {
       type: String as PropType<string>,
       default: ''
@@ -38,78 +31,51 @@ const Sidebar = defineComponent({
   },
   setup() {
     const router = useRouter()
-    const collapsedRef = ref(false)
-    const defaultExpandedKeys = ['']
-    const route = useRoute()
     const { t } = useI18n()
-    // Determine if it is a project overview
+    const collapsedRef = ref(false)
 
-    const showDrop = ref(false)
-    const themeStore = useThemeStore()
-    const menuStyle = ref(themeStore.getTheme as 'dark' | 'dark-blue' | 'light')
-
-    const sideMenuOptions = ref([
+    const sideMenuOptions = computed(() => [
       {
-        label: () =>
-          h(
-            RouterLink,
-            {
-              to: {
-                path: '/task/synchronization-definition'
-              },
-              exact: false
-            },
-            { default: () => t('menu.sync_task_definition') }
-          ),
-        key: 'synchronization-definition'
+        key: 'synchronization-definition',
+        label: t('menu.sync_task_definition')
       },
       {
-        label: () =>
-          h(
-            RouterLink,
-            {
-              to: {
-                path: '/task/synchronization-instance'
-              },
-              exact: false
-            },
-            { default: () => t('menu.sync_task_instance') }
-          ),
-        key: 'synchronization-instance'
+        key: 'synchronization-instance',
+        label: t('menu.sync_task_instance')
       }
     ])
 
-    onMounted(() => {})
+    const handleMenuClick = ({ key }: { key: string }) => {
+      router.push({ path: `/task/${key}` })
+    }
 
     return {
       collapsedRef,
-      defaultExpandedKeys,
-      menuStyle,
-      themeStore,
-      showDrop,
       sideMenuOptions,
-      route
+      handleMenuClick
     }
   },
   render() {
     return (
-      <NLayoutSider
-        bordered
-        nativeScrollbar={false}
-        show-trigger='bar'
-        collapse-mode='width'
-        collapsed={this.collapsedRef}
-        onCollapse={() => (this.collapsedRef = true)}
-        onExpand={() => (this.collapsedRef = false)}
+      <LayoutSider
+        class='dashboard-sider'
         width={196}
+        collapsedWidth={48}
+        collapsible
+        collapsed={this.collapsedRef}
+        trigger={
+          <span style={{ color: 'rgba(128, 128, 128, 0.85)' }}>
+            {this.collapsedRef ? <RightOutlined /> : <LeftOutlined />}
+          </span>
+        }
+        onCollapse={(collapsed: boolean) => (this.collapsedRef = collapsed)}
       >
-        <NMenu
-          class='tab-vertical'
-          value={this.$props.sideKey}
-          options={this.sideMenuOptions}
-          defaultExpandedKeys={this.defaultExpandedKeys}
+        <Menu
+          selectedKeys={[this.$props.sideKey]}
+          items={this.sideMenuOptions}
+          onClick={this.handleMenuClick}
         />
-      </NLayoutSider>
+      </LayoutSider>
     )
   }
 })

@@ -52,3 +52,20 @@
 .task-item-info {
   cursor: help;
 }
+
+.dashboard-shell {
+  height: 100vh;
+}
+.dashboard-sider {
+  border-inline-end: 1px solid rgba(128, 128, 128, 0.2);
+}
+.dashboard-content {
+  padding: 16px 22px 0;
+  overflow: auto;
+}
+.dashboard-content-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}

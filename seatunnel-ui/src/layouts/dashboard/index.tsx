@@ -15,23 +15,19 @@
  * limitations under the License.
  */
 
-import { defineComponent, watch, watchEffect, ref, Ref, onMounted } from 'vue'
-import { useRoute, useRouter, RouteLocationMatched } from 'vue-router'
-import {
-  NLayout,
-  NLayoutHeader,
-  NLayoutContent,
-  useMessage,
-  NSpace
-} from 'naive-ui'
+import { defineComponent, watch, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { Layout, LayoutHeader, LayoutContent } from 'ant-design-vue'
+import { useMessage } from 'naive-ui'
 import Header from './header'
 import Sidebar from './sidebar'
 
 const Dashboard = defineComponent({
   setup() {
+    // 未迁移页面仍按 naive-ui 的 message 语义调用 window.$message
     window.$message = useMessage()
     const route = useRoute()
-    let showSide = ref(false)
+    const showSide = ref(false)
 
     const menuKey = ref(route.meta.activeMenu as string)
 
@@ -53,31 +49,22 @@ const Dashboard = defineComponent({
   },
   render() {
     return (
-      <NLayout>
-        <NLayoutHeader bordered>
+      <Layout class='dashboard-shell'>
+        <LayoutHeader class='dashboard-header'>
           <Header />
-        </NLayoutHeader>
-        <NLayoutContent style={{ height: 'calc(100vh - 65px)' }}>
-          <NLayout has-sider position='absolute'>
-            { this.showSide && <Sidebar sideKey={this.menuKey} />}
-            <NLayoutContent
-              native-scrollbar={false}
-              style='padding: 16px 22px 0px 22px'
-              class='p-16-22-0-22'
-              contentStyle={'height: 100%'}
-            >
-              <NSpace
-                vertical
-                justify='space-between'
-                style={'height: 100%'}
-                size='small'
-              >
-                <router-view key={this['$route'].fullPath} class={!this.showSide && 'px-32 py-12'} />
-              </NSpace>
-            </NLayoutContent>
-          </NLayout>
-        </NLayoutContent>
-      </NLayout>
+        </LayoutHeader>
+        <Layout>
+          {this.showSide && <Sidebar sideKey={this.menuKey} />}
+          <LayoutContent class='dashboard-content'>
+            <div class='dashboard-content-inner'>
+              <router-view
+                key={this['$route'].fullPath}
+                class={!this.showSide && 'px-32 py-12'}
+              />
+            </div>
+          </LayoutContent>
+        </Layout>
+      </Layout>
     )
   }
 })

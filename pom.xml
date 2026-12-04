@@ -46,6 +46,12 @@
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <java.version>17</java.version>
+        <!--
+          迁移新增：Spring 6 默认不再保留方法参数名，控制器里没写 @RequestParam("x") 的
+          简单参数会报 "Name for argument of type [long] not specified"。
+          打开 javac -parameters 一次性修复所有这类接口。
+        -->
+        <maven.compiler.parameters>true</maven.compiler.parameters>
         <!-- 迁移：JDK 8 → 17（Spring Boot 3.x 硬性要求） -->
 
         <!-- plugin -->

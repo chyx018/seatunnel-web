@@ -53,8 +53,9 @@ spring:
 
 jwt:
   expireTime: 86400
-  # please add key when deploy
-  secretKey:
+  # 本地开发密钥（生产请务必通过环境变量覆盖，默认值为空会导致登录报
+  # "secret key byte array cannot be null or empty"）
+  secretKey: ${JWT_SECRET:seatunnel-web-local-dev-secret-key-please-change-in-production-2026}
   algorithm: HS256
 
 seatunnel-web:

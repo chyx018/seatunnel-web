@@ -52,7 +52,7 @@ mvn -s /g/code/seatunnel-console/build/settings.xml -Dmaven.test.skip=true \
 启动（H2 内存库，无需 MySQL）：
 
 ```bash
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
      --spring.profiles.active=h2 --server.port=8801
 # → Started SeatunnelApplication in 13.175 seconds
 # → GET / 返回 302 到 /ui/，API 返回 401（鉴权生效）
@@ -111,7 +111,7 @@ java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNA
 | `service/impl/JobExecutorServiceImpl` | `SeaTunnelClient` 直接提交作业 | ✅ **已改为 REST**：`submitJob()` → `POST /submit-job/upload`（multipart 字段名 `config_file`），返回 jobId 落库；状态由线程池轮询 `/job-info/{id}` 直到终态。恢复走同一上传接口 + `isStartWithSavePoint=true` |
 | `thirdparty/engine/SeaTunnelEngineMetricsExtractor` | 解析 2.x 的 `pipelineStateMapperMap` 和数组指标 | ✅ 改为解析 3.1 `diagnostics.pipelines` 与 `metrics` 聚合值；2.x 的按 pipeline 数组指标已不存在，聚合值归到首个 pipeline |
 | `controller/TableSchemaController`、`SchemaDerivationController` | 用 `TableSchema`/Calcite | 降级为 JDBC `DatabaseMetaData` 或移除 |
-| `ConnectorController`、动态表单 | `OptionRule`（引擎 api） | ✅ 改调 `GET /option-rules?type=&plugin=`；`optionValues` 存在时还原为下拉框 |
+| `ConnectorController`、动态表单 | `OptionRule`（引擎 api） | ✅ 改调 `GET /option-rules?type=&plugin=`；`optionValues` 存在时直接还原为下拉框，缺失时从 `${ST_WEB_BASEDIR_PATH}/connectors/*.jar` 反射枚举常量 |
 
 策略：**先保编译**（暂时留着 2.3.11 的 jar 当"编译脚手架"），逐个把调用点换成 REST，
 全部换完后从 `pom.xml` 里删掉 59 处 `${seatunnel-framework.version}` 依赖。
@@ -125,7 +125,7 @@ java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNA
 psql -U dolphinscheduler -h localhost -d postgres -c "create database seatunnel"
 
 # 启动（走 pg profile，DDL 自动执行）
-java -jar target/seatunnel-app-1.0.3-SNAPSHOT.jar --spring.profiles.active=pg \
+java -jar target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar --spring.profiles.active=pg \
   --SEATUNNEL_DB_URL=jdbc:postgresql://localhost:5432/seatunnel \
   --SEATUNNEL_DB_USER=dolphinscheduler \
   --SEATUNNEL_DB_PASSWORD=dolphinscheduler
@@ -159,13 +159,15 @@ H2 profile 回归也通过（11.5 秒启动）。
 - `jjwt` 保持 0.10.7；JDK 17 下登录、签发和校验 token 均已验证通过。
   升级到 0.12.x 属于可选依赖升级，不是本次迁移的阻塞项。
 
-### P5 前端 naive-ui → 自建设计系统 ⬜
+### P5 前端 naive-ui → Ant Design Vue 🟡（已开始）
 
-- `seatunnel-ui/`：Vue 3.2 → 3.5，Vite 4 → 6
-- naive-ui 组件批量替换（`n-table`/`n-modal`/`n-form` 等），样式改用 `seatunnel-console/apps/web/src/styles.css` 的 token
+- ✅ 构建栈升级：Vue 3.2 → 3.5，Vite 4 → 6，TypeScript 4.9 → 5.7
+- ✅ 引入 Ant Design Vue 4，`main.ts` 注册组件并接管 `window.$message`
+- ✅ 登录页 `views/login/index.tsx` 已改为 AntD Form/Input/Select/Checkbox/Button
+- ⬜ 其余页面（任务、数据源、DAG、指标、用户管理）仍用 naive-ui，按域逐步替换
 - **@antv/x6 画布原样保留**（这是 fork 最有价值的资产）
 
-### P6 打包与镜像 🟡（依赖清理已完成一轮，镜像未做）
+### P6 打包与镜像 ✅（安装包与镜像均已验证）
 
 **目标**：去掉 2.3.11 时代为"本地插件扫描"服务的重依赖，让 fat jar 能实际部署。
 
@@ -183,7 +185,7 @@ H2 profile 回归也通过（11.5 秒启动）。
 | `spring-boot-starter-test` 由 `provided` 改为 `test` | 测试库（assertj/mockito/byte-buddy/junit）13.6 MB 不再进 fat jar |
 | `seatunnel-datasource-client` 保留 shade，但排除 Web 端不用的运行时 | 客户端 35.7 MB → 13.15 MB；应用 fat jar 109.5 MB → 86.9 MB |
 
-**实测**：`seatunnel-app-1.0.3-SNAPSHOT.jar` 从 **170.4 MB → 109.5 MB → 86.9 MB**，
+**实测**：`seatunnel-app-1.0.3-SNAPSHOT-exec.jar` 从 **170.4 MB → 109.5 MB → 86.9 MB**，
 删除 `target` 后全量重建约 4 分钟，增量构建约 16 秒。
 
 其中 13.6 MB 来自测试库泄漏：`spring-boot-starter-test` 在 app 模块里是 `provided`，
@@ -222,8 +224,10 @@ H2 profile 回归也通过（11.5 秒启动）。
 > Windows 下增量编译偶尔卡在删除旧 class（文件被占用），加
 > `-Dmaven.compiler.useIncrementalCompilation=false` 可绕过。
 
-- ✅ `docker/backend.dockerfile` 已换 `eclipse-temurin:17-jre-alpine`，端口改为 8801（镜像尚未实际构建验证）
+- ✅ `docker/backend.dockerfile` 已换 `eclipse-temurin:17-jre-alpine`，端口改为 8801，启动脚本增加前台 `run` 模式；已用 Kiri 构建并运行验证
+- ✅ 安装包已解压启动验证（H2 profile、UI、登录、46 个 source）
 - ✅ `build.sh code` 已加 `-Dmaven.test.skip=true` 与 spotless skip，避免测试执行依赖外部服务和 CRLF 导致打包失败
+- ✅ `seatunnel-app` 的 repackage 改用 `exec` classifier，普通 jar 供 `libs/` 使用，修复 `ClassNotFoundException: SeatunnelApplication`
 
 ## 验证清单（每阶段跑一遍）
 

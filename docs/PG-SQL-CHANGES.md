@@ -323,9 +323,9 @@ MySQL 的 `AUTO_INCREMENT` 恰好相反：显式插 NULL 也会自增，所以�
 
 ## 6. 注解式 Mapper 核查结论（ScriptMapper）
 
-**结论：本 fork 里没有任何注解式 SQL，`ScriptMapper` 没有需要迁移的 SQL。**
+**结论：本 fork 里没有任何注解式 SQL；`ScriptMapper` 等脚本相关代码已在本轮删除。**
 
-核查过程与证据：
+核查过程与证据（迁移前）：
 
 | 核查项 | 结果 |
 |--------|------|
@@ -342,9 +342,10 @@ org.apache.ibatis.binding.BindingException:
 Invalid bound statement (not found): ...ScriptMapper.selectByPrimaryKey
 ```
 
-**处置建议（本次不做）**：
-- 方案 A：删除这三个接口 + 对应 DAO/Entity/DTO，减掉一块死代码；
-- 方案 B：如果确实要恢复 script 功能，需要补齐 ①三张表的 DDL ②三个 Mapper 的 XML（并按第 2–4 节的规则写成 PG 兼容）——工作量另算，不适合塞进本次迁移。
+**处置（已完成）**：
+- 采用方案 A：删除 `ScriptController`、三个 Mapper/DAO/实体、相关 DTO/Enum/Req/Res 共 30+ 个文件；
+- 全量编译 `mvn -pl seatunnel-server/seatunnel-app -am package` 通过。
+- 如果以后要恢复 script 功能，需要重新设计 ①三张表的 DDL ②三个 Mapper 的 XML（按第 2–4 节的规则写成 PG 兼容）。
 
 同类"无 SQL 的纯接口 Mapper"还有 `ProcessTaskRelationMapper`、`SchedulerConfigMapper`（属于已下线的 DolphinScheduler 调度链路），同样不建议在本次迁移中动。
 
@@ -390,4 +391,4 @@ curl -s -X POST http://localhost:8801/seatunnel/api/v1/user \
 | `DatasourceMapper.selectDatasourceByParam` 里用了 `datasource_id` 列 | `t_st_datasource` 无此列，`datasourceId != null` 时才会炸 | 上游 bug，改为 `id` |
 | `DataSourceMapper.xml` 文件名与接口名 `DatasourceMapper` 大小写不一致 | 不影响加载（按 `mapper-locations` 通配），仅易混淆 | 顺手改名 |
 | `t_st_*` 表 id 由应用生成 | PG 下无 identity 校验，重复 id 只能靠主键冲突暴露 | 保持现状 |
-| 三个 script 系列 Mapper 无 SQL | 死代码，见第 6 节 | 方案 A 删除 |
+| 三个 script 系列 Mapper 无 SQL | 死代码，见第 6 节 | ✅ 已删除 |

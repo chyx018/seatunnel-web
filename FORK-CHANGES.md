@@ -37,8 +37,8 @@ git log --reverse --stat b85d52b..HEAD
 | 连接器元数据 | 扫描本机插件目录、反射 2.3.11 `OptionRule` | **从引擎 `GET /option-rules` 拉取并还原** | `22b099a` |
 | API 文档 | springfox / Swagger 2 | **移除**（Boot 3 不兼容），仅保留 `swagger-annotations` | `e1e899b` |
 | 依赖体积 | fat jar 约 170.4 MB | **约 86.9 MB**（多轮瘦身） | `3accb41`、`a9f31f9`、`85477cd` |
-| 前端 | Vue 3.2 + naive-ui + @antv/x6 | **未改动**（仍是基线代码） | — |
-| 镜像 / 分发包 | JDK 8 基础镜像、上游 assembly | **Dockerfile 已换 JDK 17 / 端口 8801；build.sh 跳过测试编译与 spotless** | 本轮修复 |
+| 前端 | Vue 3.2 + naive-ui + @antv/x6 | **迁移已开始：Vue 3.5 + Vite 6 + Ant Design Vue；登录页已迁移，其余页面暂留 naive-ui** | 本轮 |
+| 镜像 / 分发包 | JDK 8 基础镜像、上游 assembly | **JDK 17 镜像已用 Kiri 构建/运行验证；安装包已解压启动验证** | 本轮修复 |
 
 ## 3. 各项修改详解
 
@@ -130,9 +130,11 @@ DAG 与指标同步适配：
 - transform 名单在代码中兜底（`DEFAULT_TRANSFORMS`），同样通过探测过滤。
 - 可用 `-Dseatunnel.web.engine.extra-plugins=source:Doris,sink:Doris` 追加候选。
 - 刷新入口：`GET /seatunnel/api/v1/connector/sync`；缓存 TTL 30 分钟，失败后冷却 1 分钟。
-- 已知精度损失：`optionValues` 被还原成 `SingleChoiceOption`（下拉框），但当前验证的引擎构建
-  （3.1.0，git `2d3983a`）没有在 `/option-rules` 中返回该字段，因此枚举字段仍可能退化为文本输入；
-  `valueConstraints` 仍被忽略。
+- `optionValues` 存在时直接转成 `SingleChoiceOption`；当前引擎构建（3.1.0，git `2d3983a`）不返回该字段，
+  因此 Web 端会从 `${ST_WEB_BASEDIR_PATH}/connectors/*.jar` 反射枚举常量兜底。
+  37 个连接器 jar 合计约 1.1 GB，所以不放进 fat jar，而是由分发包的 `connectors/` 目录或容器挂载提供。
+  实测 `FakeSource.string.fake.mode` 已从文本框变成 `RANGE/TEMPLATE` 下拉框。
+- `valueConstraints` 仍被忽略，非法值靠引擎提交时报错。
 
 详见 [`docs/CONNECTOR-METADATA.md`](docs/CONNECTOR-METADATA.md)。
 
@@ -149,7 +151,7 @@ DAG 与指标同步适配：
 | `spring-boot-starter-test` 从 `provided` 改为 `test` | 测试库不再打进 fat jar（约 13.6 MB） |
 | `seatunnel-datasource-client` 保留 shade 但排除运行时不用的依赖 | 客户端 35.7 MB → 13.15 MB |
 
-实测 `seatunnel-app-1.0.3-SNAPSHOT.jar`：**170.4 MB → 109.5 MB → 86.9 MB**。方案 B 产物验证无 `NoClassDefFoundError` / `NoSuchMethodError`。
+实测可执行 fat jar `seatunnel-app-1.0.3-SNAPSHOT-exec.jar`：**170.4 MB → 109.5 MB → 86.9 MB**。方案 B 产物验证无 `NoClassDefFoundError` / `NoSuchMethodError`。
 
 ### 3.6 配置与默认值调整（`e1e899b`、`45e6b18`）
 
@@ -216,18 +218,20 @@ DAG 与指标同步适配：
 | 作业指标 | `SeaTunnelEngineMetricsExtractor` 改读 3.1 的 `diagnostics.pipelines` 与 job 级聚合 `metrics` | 运行中/已完成作业均返回 pipeline 状态与读写行数 |
 | Savepoint 恢复 | `restoreJob` 改为 `POST /submit-job/upload?jobId=...&isStartWithSavePoint=true`，配置取自 `JobInstance.jobConfig` | 实测：提交流作业 → stop with savepoint → 恢复 → RUNNING |
 | 作业提交字段 | multipart 字段从 `jobFile` 修正为 3.1 要求的 `config_file` | 实测提交 1 行批作业，2 秒后 FINISHED |
-| 连接器下拉（有条件） | `/option-rules` 返回 `optionValues` 时还原为 `SingleChoiceOption` | 代码已就绪；当前引擎构建未返回该字段，枚举仍可能为文本 |
-| Docker 镜像 | 基础镜像改为 `eclipse-temurin:17-jre-alpine`，端口改 8801 | Dockerfile 已更新，镜像未实际构建 |
-| 打包脚本 | `build.sh code` 增加 `-Dmaven.test.skip=true` 和 spotless skip | 已执行完整打包 |
+| 连接器下拉 | 引擎不返回 `optionValues` 时，从 `${ST_WEB_BASEDIR_PATH}/connectors/*.jar` 反射枚举常量，并修正表单包装器的判断顺序 | `FakeSource.string.fake.mode` 已是 `RANGE/TEMPLATE` 下拉 |
+| Docker 镜像 | 基础镜像改为 `eclipse-temurin:17-jre-alpine`，端口 8801，启动脚本增加前台 `run` 模式 | 用 Kiri 构建 `seatunnel-web:local` 并运行，UI/登录/46 个 source 通过 |
+| 安装包 | app 模块保留普通 jar 给 `libs/`，可执行包改为 `-exec.jar` | 解压 zip 后启动：UI 200、登录成功、46 个 source |
+| 打包脚本 | `build.sh code` 增加 `-Dmaven.test.skip=true` 和 spotless skip | 完整打包成功，产出约 287 MB zip/tar.gz |
+| Script 死代码 | 删除 `ScriptController`、3 个 Mapper/DAO/实体、5+5 个 DTO 和 3 个枚举 | 全量编译通过 |
+| 前端迁移 | Vue 3.2 → 3.5、Vite 4 → 6、引入 Ant Design Vue，登录页已迁移 | `npm run build:prod` 通过；浏览器登录成功、无控制台错误 |
 
 ### 6.2 仍存在的限制
 
 | 项 | 现状 | 说明 |
 |---|---|---|
-| 连接器表单完整性 | 取决于引擎 | 当前引擎构建不返回 `optionValues`，枚举字段仍退化为文本；`valueConstraints` 不做前端校验 |
-| 前端 | 未迁移 | 仍是 Vue 3.2 + naive-ui + @antv/x6；设计系统替换（MIGRATION P5）未开始 |
-| 分发包内容 | 已产出，未启动验证 | `build.sh` 产出约 364 MB 的 zip/tar.gz；未解压后启动验证 |
-| Script 相关 Mapper | 死代码 | `ScriptMapper` 等无 SQL、无表、无调用方，未在本次处理 |
+| 连接器表单完整性 | 部分解决 | 已支持从 `connectors/` 反射枚举；没有对应 jar 的 3.1 新连接器仍会退化为文本，`valueConstraints` 不做前端校验 |
+| 前端 | 迁移中 | 登录页已切 Ant Design Vue；任务/数据源/DAG/指标等页面仍使用 naive-ui，按功能域继续替换（MIGRATION P5） |
+| 分发包内容 | 已验证启动 | zip/tar.gz 已解压并以 H2 profile 启动验证；连接器 jar 需按要求放入 `connectors/` |
 | 测试代码 | 仅编译 | `@LocalServerPort` 与 `javax.annotation.Nullable` 已修复，`mvn test-compile` 通过；打包与 CI 仍跳过测试执行（依赖外部服务） |
 
 ## 7. 验证记录摘要
@@ -248,7 +252,11 @@ DAG 与指标同步适配：
 | 作业提交（REST） | 提交 1 行 FakeSource→Console 批作业，1 秒后 FINISHED |
 | DAG/指标读取 | 运行中与已完成作业均返回正确顶点、连接器名和读写行数 |
 | Savepoint 恢复 | stop with savepoint → `SAVEPOINT_DONE` → 恢复为 RUNNING |
-| 打包脚本 | `build.sh code` 完整执行成功 |
+| 打包脚本 | `build.sh code` 完整执行成功，产出约 287 MB zip/tar.gz |
+| 安装包启动 | 解压后 `java -cp conf;libs/*;datasource/*`：UI 200、登录、46 个 source |
+| Kiri 镜像 | `kiri build` 成功；容器 `-p 8831:8801` 启动，登录与 46 个 source 通过 |
+| 连接器枚举 | 放入 connector-fake jar 后，`string.fake.mode` 为 RANGE/TEMPLATE 下拉 |
+| 前端迁移 | `npm run build:prod` 通过；AntD 登录页在浏览器中登录成功，控制台无错误 |
 
 ## 8. 相关文档
 

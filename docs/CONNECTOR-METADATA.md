@@ -105,16 +105,20 @@ JsonPath / Split / TableRename），同样靠探测过滤。
 
 ## 4. 精度损失（必须知道）
 
-REST 载荷比内存里的 `OptionRule` 少信息，仍有两处限制：
+REST 载荷比内存里的 `OptionRule` 少信息，仍有一处限制：
 
 1. **单选/枚举的候选值取决于引擎是否返回 `optionValues`**。新版 3.1 的
    `/option-rules` 会在选项里带 `optionValues`，本仓库已把它还原成 `SingleChoiceOption`
-   （前端渲染为下拉框）。但当前验证用的引擎构建（`3.1.0`，git `2d3983a`）对
-   `FakeSource` / `Jdbc` / `Kafka` 等连接器**没有返回该字段**，此时枚举字段仍退化为文本输入。
-   要彻底解决需要升级/修补引擎，或在 Web 端持有与引擎同版本的 connector jar
-   （后者会破坏当前的依赖瘦身和跨机部署，不建议）。
+   （前端渲染为下拉框）。当前验证用的引擎构建（`3.1.0`，git `2d3983a`）不返回该字段，
+   因此 Web 端会从 `${ST_WEB_BASEDIR_PATH}/connectors/*.jar` 反射枚举常量兜底。
+   实测 `FakeSource.string.fake.mode` 已渲染为 `RANGE/TEMPLATE` 下拉框。
+   没有对应连接器 jar 的 3.1 新连接器仍会退化为文本输入。
 2. **`valueConstraints` 不做前端校验**。例如 "`start_mode.timestamp` 只在 `start_mode=timestamp` 时有效"
    这类约束不会体现在表单上，填错要到提交作业时由引擎报错。
+
+> 37 个连接器 jar 合计约 1.1 GB，直接打进 fat jar 会让包从 87 MB 涨到 1.2 GB，
+> 所以不在 Maven 依赖里内置。分发包提供空的 `connectors/` 目录，容器部署时可挂载该目录。
+> 这些 jar 只用于反射枚举，不参与作业执行。
 
 个别连接器的选项类型是匿名内部类，引擎序列化出来是 `...OptionBuilder$13$1@38dad05e` 这种
 不可解析的字符串，没有 `optionValues` 时同样按 String 处理。

@@ -60,7 +60,7 @@ The complete change list, per-commit history and known limitations are in
 | Maven | 3.6+ (or use the bundled `./mvnw`) |
 | SeaTunnel Engine | **3.1.0 Zeta** with the HTTP API reachable (default `http://localhost:8090`; override with `SEATUNNEL_ENGINE_BASE_URL`) |
 | Metadata database | H2 (in-memory, no setup), PostgreSQL 16 (`pg` profile) or MySQL 8 (default profile) |
-| Node.js | 16+ (frontend only) |
+| Node.js | 20+ (frontend only; Vite 6) |
 
 This fork submits jobs with `POST /submit-job/upload` and reads job status from `GET /job-info/{id}`,
 so SeaTunnel Web and the engine **do not** need the same OS, host or installation path, and no
@@ -78,7 +78,7 @@ Pick one of the three profiles.
 **H2 (fastest, no external database):**
 
 ```bash
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
   --spring.profiles.active=h2 --server.port=8801
 ```
 
@@ -93,7 +93,7 @@ export SEATUNNEL_DB_URL=jdbc:postgresql://localhost:5432/seatunnel
 export SEATUNNEL_DB_USER=postgres
 export SEATUNNEL_DB_PASSWORD=postgres
 
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
   --spring.profiles.active=pg --server.port=8801
 ```
 
@@ -119,8 +119,9 @@ To build only the backend module:
   -pl seatunnel-server/seatunnel-app -am package
 ```
 
-The fat jar is written to `seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar`
-(about 86.9 MB after dependency trimming).
+The executable fat jar is written to `seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar`
+(about 86.9 MB after dependency trimming). The plain `seatunnel-app-1.0.3-SNAPSHOT.jar` is kept for
+`seatunnel-web-dist` to place under `libs/`.
 
 > `build.sh` skips test compilation/execution because the test suite needs external services
 > (MySQL, Kafka, Zeta, etc.). After the Jakarta / Boot 3 import fixes, `mvn test-compile` succeeds;
@@ -138,7 +139,7 @@ export JWT_SECRET=change-me-to-a-long-random-string
 # Optional: only needed when datasource plugins are used
 export ST_WEB_BASEDIR_PATH=/path/to/run
 
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
   --spring.profiles.active=pg --server.port=8801
 ```
 
@@ -151,6 +152,10 @@ Notes:
   Extra connector candidates can be added with
   `-Dseatunnel.web.engine.extra-plugins=source:Doris,sink:Doris`.
 - There is no `hazelcast-client.yaml` and no need to set `SEATUNNEL_HOME` for job submission.
+- To render enum / single-choice options as dropdowns, put connector plugin jars in
+  `${ST_WEB_BASEDIR_PATH}/connectors` (the distribution ships an empty `connectors/` directory).
+  The console only reflects enum constants from these jars; jobs still run on the engine.
+  Do not add all connectors to the fat jar: the 37 jars total about 1.1 GB.
 - Default console account: `admin` / `admin`.
 
 #### 2.4 Optional: build datasource plugins
@@ -166,7 +171,8 @@ export ST_WEB_BASEDIR_PATH=$PWD/run
 
 #### 2.5 Run the frontend
 
-The frontend code is unchanged from the upstream baseline (Vue 3.2 + naive-ui + @antv/x6):
+The frontend migration has started: Vue 3.5 + Vite 6 + Ant Design Vue. The login page is migrated;
+the remaining views still use naive-ui and will be replaced domain by domain.
 
 ```bash
 cd seatunnel-ui
@@ -195,9 +201,10 @@ sh build.sh code
 
 The package is written to `seatunnel-web/seatunnel-web-dist/target/apache-seatunnel-web-${project.version}.tar.gz`.
 
-> The Dockerfile now uses `eclipse-temurin:17-jre-alpine` and exposes port 8801.
-> `build.sh code` skips test compilation and spotless checks because the upstream test sources
-> are not Spring Boot 3 compatible and a CRLF checkout would fail the format check.
+> The Dockerfile uses `eclipse-temurin:17-jre-alpine`, exposes port 8801, and starts the app in
+> foreground `run` mode. It was built and run with Kiri (`kiri build`, then a container login and
+> 46-source check). Mount connector jars at `/opt/app/seatunnel-web/connectors` for enum dropdowns.
+> `build.sh code` skips test execution and spotless checks; `mvn test-compile` passes.
 
 #### 3.3 Install
 

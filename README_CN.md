@@ -56,7 +56,7 @@ SQL 层迁移见 [docs/PG-SQL-CHANGES.md](docs/PG-SQL-CHANGES.md)，框架迁移
 | Maven | 3.6+（或使用仓库自带的 `./mvnw`） |
 | SeaTunnel Engine | **3.1.0 Zeta**，HTTP API 可达；默认 `http://localhost:8090`，可用 `SEATUNNEL_ENGINE_BASE_URL` 覆盖 |
 | 元数据库 | H2（内存，免安装）、PostgreSQL 16（`pg` profile）或 MySQL 8（默认 profile） |
-| Node.js | 16+（仅前端） |
+| Node.js | 20+（仅前端，Vite 6） |
 
 本 Fork 通过 `POST /submit-job/upload` 提交作业、通过 `GET /job-info/{id}` 读取状态，
 因此 SeaTunnel Web 与引擎**不需要**相同的操作系统、主机或安装路径，也**不需要** `hazelcast-client.yaml`
@@ -73,7 +73,7 @@ SQL 层迁移见 [docs/PG-SQL-CHANGES.md](docs/PG-SQL-CHANGES.md)，框架迁移
 **H2（最快，无需外部数据库）：**
 
 ```bash
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
   --spring.profiles.active=h2 --server.port=8801
 ```
 
@@ -88,7 +88,7 @@ export SEATUNNEL_DB_URL=jdbc:postgresql://localhost:5432/seatunnel
 export SEATUNNEL_DB_USER=postgres
 export SEATUNNEL_DB_PASSWORD=postgres
 
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
   --spring.profiles.active=pg --server.port=8801
 ```
 
@@ -114,12 +114,12 @@ sh build.sh code
   -pl seatunnel-server/seatunnel-app -am package
 ```
 
-fat jar 输出到 `seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar`
-（依赖瘦身后约 86.9 MB）。
+可执行 fat jar 输出到 `seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar`
+（依赖瘦身后约 86.9 MB）；普通 jar `seatunnel-app-1.0.3-SNAPSHOT.jar` 保留给
+`seatunnel-web-dist` 放进 `libs/`。
 
 > `build.sh` 会跳过测试编译与执行，因为测试依赖外部服务（MySQL、Kafka、Zeta 等）。
 > Jakarta / Boot 3 的导入修复后，`mvn test-compile` 已能通过；spotless skip 用于避免 CRLF 换行触发格式检查。
-> 如果代码是 CRLF 换行，还需要跳过 spotless 检查。
 
 #### 2.3 启动后端
 
@@ -133,7 +133,7 @@ export JWT_SECRET=change-me-to-a-long-random-string
 # 可选：只有使用数据源插件时才需要
 export ST_WEB_BASEDIR_PATH=/path/to/run
 
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
   --spring.profiles.active=pg --server.port=8801
 ```
 
@@ -145,6 +145,9 @@ java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNA
   `GET /seatunnel/api/v1/connector/sync` 手动刷新。
   追加候选连接器：`-Dseatunnel.web.engine.extra-plugins=source:Doris,sink:Doris`。
 - 不再需要 `hazelcast-client.yaml`，作业提交也不需要设置 `SEATUNNEL_HOME`。
+- 要让枚举/单选项渲染成下拉框，把连接器插件 jar 放到 `${ST_WEB_BASEDIR_PATH}/connectors`
+  （分发包自带空的 `connectors/` 目录）。Web 端只反射枚举常量，作业仍由引擎执行。
+  不要把 37 个连接器 jar 全部打进 fat jar，它们合计约 1.1 GB。
 - 默认控制台账号：`admin` / `admin`。
 
 #### 2.4 可选：构建数据源插件
@@ -160,7 +163,8 @@ export ST_WEB_BASEDIR_PATH=$PWD/run
 
 #### 2.5 运行前端
 
-前端代码与上游基线一致（Vue 3.2 + naive-ui + @antv/x6）：
+前端迁移已开始：Vue 3.5 + Vite 6 + Ant Design Vue。登录页已迁移，其余页面暂用 naive-ui，
+后续按功能域逐步替换。
 
 ```bash
 cd seatunnel-ui
@@ -188,9 +192,10 @@ sh build.sh code
 
 安装包输出到 `seatunnel-web/seatunnel-web-dist/target/apache-seatunnel-web-${project.version}.tar.gz`。
 
-> Dockerfile 已改为 `eclipse-temurin:17-jre-alpine`，暴露端口 8801。
-> `build.sh code` 会跳过测试编译和 spotless 检查，因为上游测试源码不兼容 Spring Boot 3，
-> 且 CRLF 换行会触发格式检查失败。
+> Dockerfile 使用 `eclipse-temurin:17-jre-alpine`，暴露 8801，并以 `run` 前台模式启动；
+> 已用 Kiri 完成 `kiri build`、容器启动、登录和 46 个 source 验证。
+> 需要枚举下拉时，把连接器 jar 挂载到 `/opt/app/seatunnel-web/connectors`。
+> `build.sh code` 跳过测试执行和 spotless；`mvn test-compile` 已通过。
 
 #### 3.3 安装
 

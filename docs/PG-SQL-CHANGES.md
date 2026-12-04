@@ -28,7 +28,7 @@ SQL 文本的改动全部落在 `seatunnel-server/seatunnel-app/src/main/resourc
 
 | 文件 | 改动类型 | 涉及语句 |
 |------|---------|---------|
-| `UserMapper.xml` | 引号 + 分页 + 参数类型 | 12 处 `"user"`、`selectBySelectiveAndPage`、`queryUserNames` |
+| `UserMapper.xml` | 引号 + 分页 + 参数类型 | 11 处 `"user"`、`selectBySelectiveAndPage`、`queryUserNames` |
 | `WorkspaceMapper.xml` | 参数类型 | `getWorkspaceNames` |
 | `RoleMapper.xml` | 引号（保留字） | `insert`、`selectByRole` |
 | `RoleUserRelationMapper.xml` | 自增主键列 | `insert` |
@@ -42,8 +42,9 @@ SQL 文本的改动全部落在 `seatunnel-server/seatunnel-app/src/main/resourc
 
 DDL 侧新增 `script/seatunnel_server_pg.sql`（14 张表 + 4 条幂等种子数据），规则见第 5 节。
 
-> 为什么只在 XML 里改、不改 Java 接口：`#{}` 的取值靠 `@Param` 名字或属性名，与数据库无关；
-> 真正跟数据库绑死的是 **SQL 文本**。所以迁移时 Java 侧一行不动，风险最小。
+> 为什么 Mapper 接口和 DAO 一行不动：`#{}` 的取值靠 `@Param` 名字或属性名，与数据库无关；
+> 真正跟数据库绑死的是 **SQL 文本**。所以迁移时 Java 侧只动了框架层的两处分页配置（第 4.3 节），
+> 业务代码零改动，回滚成本最低。
 
 ---
 
@@ -63,27 +64,29 @@ limit #{start,jdbcType=INTEGER}, #{offset,jdbcType=INTEGER}
 
 | XML 里的占位符 | 调用方实际传的值 | MySQL 语义 |
 |---|---|---|
-| `#{start}` | `pageNo * pageSize` | 跳过的行数（偏移量） |
+| `#{start}` | `realPageNo * pageSize`（`realPageNo` 从 0 起） | 跳过的行数（偏移量） |
 | `#{offset}` | `pageSize` | 返回的行数（页大小） |
 
 也就是说：**形参名和它的语义是反的**。`start` 干的是 offset 的活，`offset` 干的是 limit 的活。这是上游代码的历史遗留，不是本次迁移引入的。
 
-### 3.2 直接翻译会错
+### 3.2 只换关键字会错
 
-PG 的语法是 `LIMIT 行数 OFFSET 跳过行数`，只有"逗号换空格"是不够的，因为换了关键字之后两个位置的语义也换了：
+PG 的语法是 `LIMIT 行数 OFFSET 跳过行数`。如果只是把逗号换成空格、占位符位置照抄：
 
 ```sql
--- 错误写法：位置照抄，语义错位
+-- 错误写法：关键字对了，语义错位
 limit #{start} offset #{offset}
 ```
 
-代入 `pageNo=1, pageSize=10`（`start=10, offset=10`）看不出问题，但第一页 `pageNo=0` 时：
+以 `pageSize=10`、`realPageNo` 取 0/1/2 代入（`start = realPageNo * 10`）：
 
-```sql
-limit 0 offset 10   -- 取 0 行，返回空列表
-```
+| realPageNo | start | offset | 错误写法生成 | 实际结果 | 期望 |
+|---|---|---|---|---|---|
+| 0 | 0 | 10 | `limit 0 offset 10` | 取 0 行 → 空列表 | 第 1–10 条 |
+| 1 | 10 | 10 | `limit 10 offset 10` | 第 11–20 条 | 第 11–20 条（碰巧对） |
+| 2 | 20 | 10 | `limit 20 offset 10` | 取 20 行 → 页大小翻倍 | 第 21–30 条 |
 
-用户管理第一页会直接空白。这是最容易踩的坑。
+第一页直接空白，第二页碰巧对，第三页多返回一倍 —— 这种"半对"的错误最难在测试里发现。
 
 ### 3.3 正确写法
 
@@ -96,11 +99,11 @@ limit #{offset,jdbcType=INTEGER} offset #{start,jdbcType=INTEGER}
 | XML 占位符 | 形参名 | 调用方实参 | PG 落位 | PG 语义 |
 |---|---|---|---|---|
 | 第 1 个 | `offset` | `pageSize` | `LIMIT` 后 | 返回行数 |
-| 第 2 个 | `start` | `pageNo * pageSize` | `OFFSET` 后 | 跳过的行数 |
+| 第 2 个 | `start` | `realPageNo * pageSize` | `OFFSET` 后 | 跳过的行数 |
 
 实际生成的 SQL：
 
-| pageNo | pageSize | 生成 SQL | 结果 |
+| realPageNo | pageSize | 生成 SQL | 结果 |
 |---|---|---|---|
 | 0 | 10 | `limit 10 offset 0` | 第 1–10 条 |
 | 1 | 10 | `limit 10 offset 10` | 第 11–20 条 |
@@ -122,7 +125,7 @@ List<User> selectBySelectiveAndPage(
 ```
 
 ```java
-// UserDaoImpl.java:104：保持不变
+// UserDaoImpl.java:104：保持不变（这里的 pageNo 已是 0 基，即 BasePageReq.getRealPageNo()）
 userMapper.selectBySelectiveAndPage(user, pageNo * pageSize, pageSize);
 ```
 

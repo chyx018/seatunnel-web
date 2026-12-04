@@ -1,0 +1,9 @@
+# Keep the image build context small: only the assembled distribution is needed.
+*
+!docker/backend.dockerfile
+!seatunnel-web-dist/
+seatunnel-web-dist/*
+!seatunnel-web-dist/target/
+seatunnel-web-dist/target/*
+!seatunnel-web-dist/target/apache-seatunnel-web-*/
+!seatunnel-web-dist/target/apache-seatunnel-web-*/**

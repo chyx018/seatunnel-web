@@ -33,8 +33,8 @@ check() {
   fi
 }
 
-# start
-start() {
+# prepare
+prepare() {
   echo "starting seatunnel-web..."
 
   check
@@ -44,7 +44,10 @@ start() {
   if [ ! -d "$LOGDIR" ]; then
     mkdir -p "$LOGDIR"
   fi
-  JAVA_OPTS="${JAVA_OPTS} -server -Xms1g -Xmx1g -Xmn512m -XX:+PrintGCDetails -Xloggc:${LOGDIR}/gc.log -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=dump.hprof"
+  # Keep an explicitly provided JAVA_OPTS (e.g. a smaller container heap)
+  if [ -z "$JAVA_OPTS" ]; then
+    JAVA_OPTS="-server -Xms1g -Xmx1g -Xmn512m -XX:+PrintGCDetails -Xloggc:${LOGDIR}/gc.log -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=dump.hprof"
+  fi
   SPRING_OPTS="${SPRING_OPTS} -Dspring.config.name=application.yml -Dspring.config.location=classpath:application.yml"
   JAVA_OPTS="${JAVA_OPTS} -Dseatunnel-web.logs.path=${LOGDIR}"
   # check env JAVA_HOME
@@ -59,11 +62,23 @@ start() {
   CLASSPATH="$CLASSPATH:$WORKDIR/../ranger-seatunnel-plugin/lib/*.jar"
   CLASSPATH="$CLASSPATH:$WORKDIR/../ranger-seatunnel-plugin/lib/ranger-seatunnel-plugin-impl/*"
   fi
+}
 
+# start in background
+start() {
+  prepare
   nohup $JAVA_HOME/bin/java $JAVA_OPTS \
   -cp "$CLASSPATH" $SPRING_OPTS \
   org.apache.seatunnel.app.SeatunnelApplication >> "${LOGDIR}/seatunnel.out" 2>&1 &
   echo "seatunnel-web started"
+}
+
+# run in foreground (used by the container image)
+run() {
+  prepare
+  exec $JAVA_HOME/bin/java $JAVA_OPTS \
+  -cp "$CLASSPATH" $SPRING_OPTS \
+  org.apache.seatunnel.app.SeatunnelApplication
 }
 # stop
 stop() {
@@ -92,6 +107,9 @@ case "$1" in
 "start")
   start
   ;;
+"run")
+  run
+  ;;
 "stop")
   stop
   ;;
@@ -99,6 +117,6 @@ case "$1" in
   status
   ;;
 *)
-  echo "Usage: seatunnel-daemon.sh {start|stop|status}"
+  echo "Usage: seatunnel-daemon.sh {start|run|stop|status}"
   exit 1
 esac

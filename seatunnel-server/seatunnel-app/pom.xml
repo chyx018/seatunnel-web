@@ -140,11 +140,9 @@
         </dependency>
 
         <!--
-          迁移：以下 connector-* 依赖全部移除。
-          2.3.11 时代 Web 端要用类加载器扫本地插件目录（PluginDiscoveryUtil）来拿连接器元数据，
-          所以把 40+ 个连接器 jar 打进了自己的 classpath。3.1.0 之后元数据改走引擎
-          GET /option-rules，作业也由引擎执行，Web 端一个连接器类都不需要了。
-          代码里对 org.apache.seatunnel.connectors.* 的引用数为 0（已全局搜索）。
+          connector jar 不直接打进 fat jar：37 个连接器 jar 合计约 1.1 GB。
+          部署时把连接器 jar 放到 ${ST_WEB_BASEDIR_PATH}/connectors，
+          EngineConnectorMetadataService 会用独立 ClassLoader 反射枚举常量来渲染下拉框。
         -->
 
         <!--springboot-->
@@ -397,6 +395,12 @@
                 <version>${spring-boot.version}</version>
                 <configuration>
                     <mainClass>org.apache.seatunnel.app.SeatunnelApplication</mainClass>
+                    <!--
+                      可执行 fat jar 使用 exec classifier，保留原普通 jar 供
+                      seatunnel-web-dist 的 libs/ 使用（fat jar 的类在 BOOT-INF/classes，
+                      不能直接放进 -cp libs/*）。
+                    -->
+                    <classifier>exec</classifier>
                 </configuration>
                 <executions>
                     <execution>

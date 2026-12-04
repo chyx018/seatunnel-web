@@ -17,14 +17,17 @@
 
 FROM eclipse-temurin:17-jre-alpine
 
-ENV DOCKER true
-ENV TZ Asia/Shanghai
-ENV SEATUNNEL_WEB_HOME /opt/app/seatunnel-web
+ENV DOCKER=true
+ENV TZ=Asia/Shanghai
+ENV SEATUNNEL_WEB_HOME=/opt/app/seatunnel-web
+ENV SEATUNNEL_HOME=/opt/app/seatunnel-web
+ENV ST_WEB_BASEDIR_PATH=/opt/app/seatunnel-web
+ENV JAVA_OPTS="-Xms512m -Xmx512m"
 
 WORKDIR $SEATUNNEL_WEB_HOME
 
-ADD seatunnel-web-dist/target/apache-seatunnel-web-*/ $SEATUNNEL_WEB_HOME/
+ADD seatunnel-web-dist/target/apache-seatunnel-web-*/apache-seatunnel-web-*/ $SEATUNNEL_WEB_HOME/
 
 EXPOSE 8801
 
-CMD [ "/bin/sh", "/opt/app/seatunnel-web/bin/seatunnel-backend-daemon.sh", "start" ]
+CMD [ "/bin/sh", "/opt/app/seatunnel-web/bin/seatunnel-backend-daemon.sh", "run" ]

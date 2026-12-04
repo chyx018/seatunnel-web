@@ -29,11 +29,6 @@ import org.apache.seatunnel.app.thirdparty.engine.SeaTunnelEngineProxy;
 import org.apache.seatunnel.app.thirdparty.metrics.EngineMetricsExtractorFactory;
 import org.apache.seatunnel.app.thirdparty.metrics.IEngineMetricsExtractor;
 import org.apache.seatunnel.app.utils.JobUtils;
-import org.apache.seatunnel.common.config.Common;
-import org.apache.seatunnel.common.config.DeployMode;
-import org.apache.seatunnel.engine.common.config.ConfigProvider;
-import org.apache.seatunnel.engine.common.config.JobConfig;
-import org.apache.seatunnel.engine.common.config.SeaTunnelConfig;
 import org.apache.seatunnel.engine.core.job.JobResult;
 import org.apache.seatunnel.engine.core.job.JobStatus;
 import org.apache.seatunnel.server.common.SeatunnelErrorEnum;
@@ -56,9 +51,6 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Date;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 @Slf4j
 @Service
@@ -192,7 +184,8 @@ public class JobExecutorServiceImpl implements IJobExecutorService {
         return "FINISHED".equals(status)
                 || "FAILED".equals(status)
                 || "CANCELLED".equals(status)
-                || "CANCELED".equals(status);
+                || "CANCELED".equals(status)
+                || "SAVEPOINT_DONE".equals(status);
     }
 
     private JobStatus toJobStatus(String status) {
@@ -237,18 +230,42 @@ public class JobExecutorServiceImpl implements IJobExecutorService {
     @Override
     public Result<Void> jobStore(Long jobInstanceId) {
         JobInstance jobInstance = jobInstanceDao.getJobInstance(jobInstanceId);
+        String config = jobInstance.getJobConfig();
+        if (config == null || config.trim().isEmpty()) {
+            String filePath =
+                    System.getProperty("user.dir")
+                            + File.separator
+                            + "profile"
+                            + File.separator
+                            + jobInstance.getJobDefineId()
+                            + ".conf";
+            try {
+                config = new String(Files.readAllBytes(Paths.get(filePath)), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new RuntimeException("作业配置不存在，无法恢复: " + filePath, e);
+            }
+        }
 
-        String projectRoot = System.getProperty("user.dir");
-        String filePath =
-                projectRoot
-                        + File.separator
-                        + "profile"
-                        + File.separator
-                        + jobInstance.getJobDefineId()
-                        + ".conf";
-        log.info("jobStore filePath:{}", filePath);
-        SeaTunnelEngineProxy.getInstance()
-                .restoreJob(filePath, jobInstanceId, Long.valueOf(jobInstance.getJobEngineId()));
+        String jobEngineId =
+                SeaTunnelEngineProxy.getInstance()
+                        .restoreJob(
+                                config,
+                                jobInstance.getJobDefineId() + ".conf",
+                                jobInstance.getJobEngineId());
+        log.info(
+                "Job restored from savepoint: instance={}, oldEngineId={}, newEngineId={}",
+                jobInstanceId,
+                jobInstance.getJobEngineId(),
+                jobEngineId);
+
+        jobInstance.setJobEngineId(jobEngineId);
+        jobInstance.setJobStatus(JobStatus.RUNNING);
+        jobInstance.setEndTime(null);
+        jobInstance.setErrorMessage(null);
+        jobInstanceDao.update(jobInstance);
+
+        CompletableFuture.runAsync(
+                () -> waitJobFinishRest(jobInstanceId, jobEngineId), taskExecutor);
         return Result.success();
     }
 }

@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 
-FROM openjdk:8-jre-alpine
+FROM eclipse-temurin:17-jre-alpine
 
 ENV DOCKER true
 ENV TZ Asia/Shanghai
@@ -23,8 +23,8 @@ ENV SEATUNNEL_WEB_HOME /opt/app/seatunnel-web
 
 WORKDIR $SEATUNNEL_WEB_HOME
 
-ADD ../seatunnel-server/seatunnel-app/target/seatunnel-web/ $SEATUNNEL_WEB_HOME/
+ADD seatunnel-web-dist/target/apache-seatunnel-web-*/ $SEATUNNEL_WEB_HOME/
 
-EXPOSE 8080
+EXPOSE 8801
 
 CMD [ "/bin/sh", "/opt/app/seatunnel-web/bin/seatunnel-backend-daemon.sh", "start" ]

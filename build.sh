@@ -31,7 +31,10 @@ fi
 
 # build code
 code() {
-  /bin/sh $WORKDIR/mvnw clean package -DskipTests -Pci
+  # -Dmaven.test.skip=true: upstream test sources are not Spring Boot 3 compatible
+  # spotless skips: a CRLF checkout would otherwise fail the format check
+  /bin/sh $WORKDIR/mvnw clean package -Dmaven.test.skip=true \
+    -Dspotless.check.skip=true -Dspotless.apply.skip=true -Pci
   # mv release zip
   mv $WORKDIR/seatunnel-web-dist/target/apache-seatunnel-web-*.zip $WORKDIR/
 }

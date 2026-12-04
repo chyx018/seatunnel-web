@@ -39,7 +39,7 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.type.CollectionType;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-import javax.annotation.Nullable;
+import jakarta.annotation.Nullable;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;

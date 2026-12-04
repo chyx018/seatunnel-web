@@ -75,8 +75,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p><b>已知精度损失</b>（REST 载荷本身就比内存里的 OptionRule 少信息）：
  *
  * <ul>
- *   <li>单选/枚举类型（{@code SingleChoiceOption}、枚举类）在 JSON 里只剩一个类名字符串，
- *       拿不到候选值，因此表单退化成普通文本输入，用户需要自己敲允许的值；
+ *   <li>{@code optionValues} 已还原成 {@code SingleChoiceOption}，枚举/单选会渲染成下拉框；
+ *       没有 {@code optionValues} 的匿名内部类仍退化为普通文本输入；
  *   <li>{@code valueConstraints}（3.1 新增的表达式约束）没有对应模型，直接忽略，
  *       非法值要靠引擎提交时报错兜底。
  * </ul>
@@ -588,8 +588,26 @@ public class EngineConnectorMetadataService {
         String typeName = node.path("type").asText("java.lang.String");
         JsonNode defaultNode = node.get("defaultValue");
 
+        List<String> optionValues = new ArrayList<>();
+        for (JsonNode value : iterable(node.get("optionValues"))) {
+            optionValues.add(value.asText());
+        }
+
         Option option;
-        switch (typeName) {
+        if (!optionValues.isEmpty()
+                && !"java.lang.Boolean".equals(typeName)
+                && !typeName.startsWith("java.util.List")
+                && !typeName.startsWith("java.util.Map")) {
+            // 3.1 的 optionValues 给出了枚举/单选的候选值，还原成 SingleChoiceOption，
+            // 前端会渲染成下拉框；之前忽略这个字段导致枚举退化成文本框。
+            Options.SingleChoiceOptionBuilder<String> builder =
+                    Options.key(key).singleChoice(String.class, optionValues);
+            option =
+                    defaultNode == null || defaultNode.isNull()
+                            ? builder.noDefaultValue()
+                            : builder.defaultValue(defaultNode.asText());
+        } else {
+            switch (typeName) {
             case "java.lang.Boolean":
                 {
                     Options.TypedOptionBuilder builder = Options.key(key).booleanType();
@@ -663,6 +681,7 @@ public class EngineConnectorMetadataService {
                                     : builder.defaultValue(defaultNode.asText());
                 }
                 break;
+            }
         }
 
         String description = node.hasNonNull("description") ? node.get("description").asText() : null;

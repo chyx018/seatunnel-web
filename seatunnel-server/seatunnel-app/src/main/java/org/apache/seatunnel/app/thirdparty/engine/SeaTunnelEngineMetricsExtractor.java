@@ -24,7 +24,6 @@ import org.apache.seatunnel.app.dal.entity.JobMetrics;
 import org.apache.seatunnel.app.thirdparty.metrics.IEngineMetricsExtractor;
 import org.apache.seatunnel.common.utils.ExceptionUtils;
 import org.apache.seatunnel.common.utils.JsonUtils;
-import org.apache.seatunnel.engine.core.job.JobDAGInfo;
 import org.apache.seatunnel.engine.core.job.JobStatus;
 import org.apache.seatunnel.server.common.SeatunnelErrorEnum;
 import org.apache.seatunnel.server.common.SeatunnelException;
@@ -38,12 +37,13 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalDouble;
+import java.util.Set;
 
 @Slf4j
 /** Engine metrics extractor SeaTunnel Engine implement. */
@@ -110,30 +110,32 @@ public class SeaTunnelEngineMetricsExtractor implements IEngineMetricsExtractor 
         }
     }
 
+    /**
+     * 3.1 的 {@code /job-info} 把 pipeline 状态放在 {@code diagnostics.pipelines} 里。
+     * 老版本（{@code pipelineStateMapperMap}）的结构不再使用。
+     */
     @Override
     public LinkedHashMap<Integer, String> getJobPipelineStatus(@NonNull String jobEngineId) {
-        String jobState = seaTunnelEngineProxy.getJobPipelineStatusStr(jobEngineId);
         LinkedHashMap<Integer, String> pipelineStatusMap = new LinkedHashMap<>();
         try {
-            JsonNode jsonNode = JsonUtils.stringToJsonNode(jobState);
-            if (jsonNode.get("err") != null) {
-                throw new SeatunnelException(
-                        SeatunnelErrorEnum.LOAD_ENGINE_METRICS_ERROR, jsonNode.get("err").asText());
+            String jobInfo = seaTunnelEngineProxy.getMetricsContent(jobEngineId);
+            if (StringUtils.isEmpty(jobInfo)) {
+                return pipelineStatusMap;
             }
-            Iterator<Map.Entry<String, JsonNode>> iterator =
-                    jsonNode.get("pipelineStateMapperMap").fields();
-
-            while (iterator.hasNext()) {
-                Map.Entry<String, JsonNode> next = iterator.next();
-                // "PipelineLocation(jobId=650612768629587969, pipelineId=2)"
-                String pipelineLocation = next.getKey();
-                String pipelineId =
-                        pipelineLocation.substring(
-                                pipelineLocation.lastIndexOf("=") + 1,
-                                pipelineLocation.length() - 1);
-                pipelineStatusMap.put(
-                        Integer.valueOf(pipelineId),
-                        next.getValue().get("pipelineStatus").asText());
+            JsonNode root = JsonUtils.stringToJsonNode(jobInfo);
+            JsonNode pipelines = root.path("diagnostics").path("pipelines");
+            if (pipelines.isArray()) {
+                for (JsonNode pipeline : pipelines) {
+                    pipelineStatusMap.put(
+                            pipeline.path("pipelineId").asInt(),
+                            pipeline.path("pipelineStatus").asText(""));
+                }
+            }
+            if (pipelineStatusMap.isEmpty()) {
+                String jobStatus = root.path("jobStatus").asText(null);
+                if (StringUtils.isNotEmpty(jobStatus)) {
+                    pipelineStatusMap.put(1, jobStatus);
+                }
             }
         } catch (JsonProcessingException e) {
             throw new SeatunnelException(
@@ -146,9 +148,8 @@ public class SeaTunnelEngineMetricsExtractor implements IEngineMetricsExtractor 
 
     @Override
     public JobInstanceHistory getJobHistoryById(String jobEngineId) {
-        JobDAGInfo jobInfo = seaTunnelEngineProxy.getJobInfo(jobEngineId);
         JobInstanceHistory jobInstanceHistory = new JobInstanceHistory();
-        jobInstanceHistory.setDag(JsonUtils.toJsonString(jobInfo));
+        jobInstanceHistory.setDag(seaTunnelEngineProxy.getJobDagJson(jobEngineId));
         return jobInstanceHistory;
     }
 
@@ -205,74 +206,47 @@ public class SeaTunnelEngineMetricsExtractor implements IEngineMetricsExtractor 
         }
     }
 
+    /**
+     * 3.1 的指标是 job 级聚合值（{@code metrics} 对象），没有 2.x 那种按 pipeline 拆分的
+     * {@code [{tags:{pipelineId}, value:...}]} 数组。这里把聚合值归到第一个 pipeline，
+     * 同时为每个 pipeline 建一行，保证 DAG 上的多 pipeline 分组仍能渲染。
+     */
     private LinkedHashMap<Integer, JobMetrics> extractMetrics(
-            LinkedHashMap<Integer, String> jobPipelineStatus, JsonNode jsonNode) {
+            LinkedHashMap<Integer, String> jobPipelineStatus, JsonNode root) {
         LinkedHashMap<Integer, JobMetrics> metricsMap = new LinkedHashMap<>();
-        JsonNode sourceReceivedCount = jsonNode.get("SourceReceivedCount");
-        if (sourceReceivedCount != null && sourceReceivedCount.isArray()) {
-            for (JsonNode node : sourceReceivedCount) {
-                Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                JobMetrics currPipelineMetrics =
-                        getOrCreatePipelineMetricsMap(metricsMap, jobPipelineStatus, pipelineId);
-                currPipelineMetrics.setReadRowCount(
-                        currPipelineMetrics.getReadRowCount() + node.get("value").asLong());
-            }
+        JsonNode metrics = root.path("metrics");
+        if (!metrics.isObject()) {
+            return metricsMap;
         }
 
-        JsonNode sinkWriteCount = jsonNode.get("SinkWriteCount");
-        if (sinkWriteCount != null && sinkWriteCount.isArray()) {
-            for (JsonNode node : jsonNode.get("SinkWriteCount")) {
-                Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                JobMetrics currPipelineMetrics =
-                        getOrCreatePipelineMetricsMap(metricsMap, jobPipelineStatus, pipelineId);
-                currPipelineMetrics.setWriteRowCount(
-                        currPipelineMetrics.getWriteRowCount() + node.get("value").asLong());
-            }
+        if (jobPipelineStatus.isEmpty()) {
+            String jobStatus = root.path("jobStatus").asText(null);
+            metricsMap.put(1, newPipelineMetrics(1, jobStatus));
+        } else {
+            jobPipelineStatus
+                    .keySet()
+                    .forEach(
+                            pipelineId ->
+                                    metricsMap.put(
+                                            pipelineId,
+                                            newPipelineMetrics(
+                                                    pipelineId,
+                                                    jobPipelineStatus.get(pipelineId))));
         }
 
-        JsonNode sinkWriteQPS = jsonNode.get("SinkWriteQPS");
-        if (sinkWriteQPS != null && sinkWriteQPS.isArray()) {
-            for (JsonNode node : jsonNode.get("SinkWriteQPS")) {
-                Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                JobMetrics currPipelineMetrics =
-                        getOrCreatePipelineMetricsMap(metricsMap, jobPipelineStatus, pipelineId);
-                currPipelineMetrics.setWriteQps(
-                        currPipelineMetrics.getWriteQps()
-                                + (new Double(node.get("value").asDouble())).longValue());
-            }
-        }
-
-        JsonNode sourceReceivedQPS = jsonNode.get("SourceReceivedQPS");
-        if (sourceReceivedQPS != null && sourceReceivedQPS.isArray()) {
-            for (JsonNode node : jsonNode.get("SourceReceivedQPS")) {
-                Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                JobMetrics currPipelineMetrics =
-                        getOrCreatePipelineMetricsMap(metricsMap, jobPipelineStatus, pipelineId);
-                currPipelineMetrics.setReadQps(
-                        currPipelineMetrics.getReadQps()
-                                + (new Double(node.get("value").asDouble())).longValue());
-            }
-        }
-
-        JsonNode cdcRecordEmitDelay = jsonNode.get("CDCRecordEmitDelay");
-        if (cdcRecordEmitDelay != null && cdcRecordEmitDelay.isArray()) {
-            Map<Integer, List<Long>> dataMap = new HashMap<>();
-            for (JsonNode node : jsonNode.get("CDCRecordEmitDelay")) {
-                Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                long value = node.get("value").asLong();
-                dataMap.computeIfAbsent(pipelineId, n -> new ArrayList<>()).add(value);
-            }
-            dataMap.forEach(
-                    (key, value) -> {
-                        JobMetrics currPipelineMetrics =
-                                getOrCreatePipelineMetricsMap(metricsMap, jobPipelineStatus, key);
-                        OptionalDouble average = value.stream().mapToDouble(a -> a).average();
-                        currPipelineMetrics.setRecordDelay(
-                                Double.valueOf(average.isPresent() ? average.getAsDouble() : 0)
-                                        .longValue());
-                    });
-        }
+        JobMetrics primary = metricsMap.values().iterator().next();
+        applyMetrics(primary, metrics);
         return metricsMap;
+    }
+
+    private void applyMetrics(JobMetrics target, JsonNode metrics) {
+        target.setReadRowCount(longValue(metrics.get("SourceReceivedCount")));
+        target.setWriteRowCount(longValue(metrics.get("SinkWriteCount")));
+        target.setReadQps((long) doubleValue(metrics.get("SourceReceivedQPS")));
+        target.setWriteQps((long) doubleValue(metrics.get("SinkWriteQPS")));
+        target.setRecordDelay(longValue(metrics.get("CDCRecordEmitDelay")));
+        target.setSourceTableNames(tableNames(metrics.get("TableSourceReceivedCount")));
+        target.setSinkTableNames(tableNames(metrics.get("TableSinkWriteCount")));
     }
 
     @Override
@@ -287,83 +261,33 @@ public class SeaTunnelEngineMetricsExtractor implements IEngineMetricsExtractor 
             }
             JsonNode jsonNode = JsonUtils.stringToJsonNode(allJobMetricsContent);
             for (JsonNode item : jsonNode) {
+                long jobEngineId = item.path("jobId").asLong();
                 LinkedHashMap<Integer, JobMetrics> metricsMap = new LinkedHashMap<>();
 
-                JsonNode sourceReceivedCount = item.get("metrics").get("SourceReceivedCount");
-                long jobEngineId = 0L;
-                if (sourceReceivedCount != null && sourceReceivedCount.isArray()) {
-                    for (JsonNode node : sourceReceivedCount) {
-                        jobEngineId = node.get("tags").get("jobId").asLong();
-                        Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                        JobMetrics currPipelineMetrics =
-                                getOrCreatePipelineMetricsMapStatusRunning(metricsMap, pipelineId);
-                        currPipelineMetrics.setReadRowCount(
-                                currPipelineMetrics.getReadRowCount() + node.get("value").asLong());
-                    }
+                List<Integer> pipelineIds = new ArrayList<>();
+                item.path("jobDag")
+                        .path("pipelineEdges")
+                        .fieldNames()
+                        .forEachRemaining(
+                                key -> {
+                                    try {
+                                        pipelineIds.add(Integer.valueOf(key));
+                                    } catch (NumberFormatException ignored) {
+                                        // 非数字 pipeline key 忽略
+                                    }
+                                });
+                if (pipelineIds.isEmpty()) {
+                    pipelineIds.add(1);
+                }
+                Collections.sort(pipelineIds);
+                for (Integer pipelineId : pipelineIds) {
+                    metricsMap.put(
+                            pipelineId,
+                            getOrCreatePipelineMetricsMapStatusRunning(
+                                    metricsMap, pipelineId));
                 }
 
-                JsonNode sinkWriteCount = item.get("metrics").get("SinkWriteCount");
-                if (sinkWriteCount != null && sinkWriteCount.isArray()) {
-                    for (JsonNode node : sinkWriteCount) {
-                        jobEngineId = node.get("tags").get("jobId").asLong();
-                        Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                        JobMetrics currPipelineMetrics =
-                                getOrCreatePipelineMetricsMapStatusRunning(metricsMap, pipelineId);
-                        currPipelineMetrics.setWriteRowCount(
-                                currPipelineMetrics.getWriteRowCount()
-                                        + node.get("value").asLong());
-                    }
-                }
-
-                JsonNode sinkWriteQPS = item.get("metrics").get("SinkWriteQPS");
-                if (sinkWriteQPS != null && sinkWriteQPS.isArray()) {
-                    for (JsonNode node : sinkWriteQPS) {
-                        Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                        JobMetrics currPipelineMetrics =
-                                getOrCreatePipelineMetricsMapStatusRunning(metricsMap, pipelineId);
-                        currPipelineMetrics.setWriteQps(
-                                currPipelineMetrics.getWriteQps()
-                                        + (new Double(node.get("value").asDouble())).longValue());
-                    }
-                }
-
-                JsonNode sourceReceivedQPS = item.get("metrics").get("SourceReceivedQPS");
-                if (sourceReceivedQPS != null && sourceReceivedQPS.isArray()) {
-                    for (JsonNode node : sourceReceivedQPS) {
-                        Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                        JobMetrics currPipelineMetrics =
-                                getOrCreatePipelineMetricsMapStatusRunning(metricsMap, pipelineId);
-                        currPipelineMetrics.setReadQps(
-                                currPipelineMetrics.getReadQps()
-                                        + (new Double(node.get("value").asDouble())).longValue());
-                    }
-                }
-
-                JsonNode cdcRecordEmitDelay = item.get("metrics").get("CDCRecordEmitDelay");
-                if (cdcRecordEmitDelay != null && cdcRecordEmitDelay.isArray()) {
-                    Map<Integer, List<Long>> dataMap = new HashMap<>();
-                    for (JsonNode node : cdcRecordEmitDelay) {
-                        Integer pipelineId = node.get("tags").get("pipelineId").asInt();
-                        long value = node.get("value").asLong();
-                        dataMap.computeIfAbsent(pipelineId, n -> new ArrayList<>()).add(value);
-                    }
-                    dataMap.forEach(
-                            (key, value) -> {
-                                JobMetrics currPipelineMetrics =
-                                        getOrCreatePipelineMetricsMapStatusRunning(metricsMap, key);
-                                OptionalDouble average =
-                                        value.stream().mapToDouble(a -> a).average();
-                                currPipelineMetrics.setRecordDelay(
-                                        Double.valueOf(
-                                                        average.isPresent()
-                                                                ? average.getAsDouble()
-                                                                : 0)
-                                                .longValue());
-                            });
-                }
-
-                log.info("jobEngineId={},metricsMap={}", jobEngineId, metricsMap);
-
+                applyMetrics(metricsMap.get(pipelineIds.get(0)), item.path("metrics"));
                 allRunningJobMetricsHashMap.put(jobEngineId, metricsMap);
             }
 
@@ -371,6 +295,14 @@ public class SeaTunnelEngineMetricsExtractor implements IEngineMetricsExtractor 
             log.error("Failed to fetch running job metrics", e);
         }
         return allRunningJobMetricsHashMap;
+    }
+
+    private JobMetrics newPipelineMetrics(Integer pipelineId, String status) {
+        JobMetrics metrics = new JobMetrics();
+        metrics.setPipelineId(pipelineId);
+        JobStatus jobStatus = SeaTunnelEngineProxy.toJobStatus(status);
+        metrics.setStatus(jobStatus == null ? JobStatus.UNKNOWABLE : jobStatus);
+        return metrics;
     }
 
     private JobMetrics getOrCreatePipelineMetricsMapStatusRunning(
@@ -385,21 +317,48 @@ public class SeaTunnelEngineMetricsExtractor implements IEngineMetricsExtractor 
         return currPipelineMetrics;
     }
 
-    private JobMetrics getOrCreatePipelineMetricsMap(
-            LinkedHashMap<Integer, JobMetrics> metricsMap,
-            LinkedHashMap<Integer, String> jobPipelineStatus,
-            Integer pipelineId) {
-        JobMetrics currPipelineMetrics = metricsMap.get(pipelineId);
-        if (currPipelineMetrics == null) {
-            currPipelineMetrics = new JobMetrics();
-            metricsMap.put(pipelineId, currPipelineMetrics);
-            currPipelineMetrics.setStatus(
-                    "DEPLOYING".equals(jobPipelineStatus.get(pipelineId))
-                            ? JobStatus.SCHEDULED
-                            : JobStatus.valueOf(jobPipelineStatus.get(pipelineId)));
-            currPipelineMetrics.setPipelineId(pipelineId);
+    private static long longValue(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return 0L;
         }
-        return currPipelineMetrics;
+        if (node.isNumber()) {
+            return node.asLong();
+        }
+        try {
+            return (long) Double.parseDouble(node.asText());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private static double doubleValue(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return 0D;
+        }
+        if (node.isNumber()) {
+            return node.asDouble();
+        }
+        try {
+            return Double.parseDouble(node.asText());
+        } catch (NumberFormatException e) {
+            return 0D;
+        }
+    }
+
+    /** {@code {"Source[0].fake": "2"}} -> {@code "fake"} */
+    private static String tableNames(JsonNode tableMetrics) {
+        if (tableMetrics == null || !tableMetrics.isObject()) {
+            return null;
+        }
+        Set<String> names = new LinkedHashSet<>();
+        tableMetrics
+                .fieldNames()
+                .forEachRemaining(
+                        key -> {
+                            int dot = key.lastIndexOf('.');
+                            names.add(dot >= 0 ? key.substring(dot + 1) : key);
+                        });
+        return names.isEmpty() ? null : String.join(",", names);
     }
 
     private static class SeaTunnelEngineMetricsExtractorHolder {

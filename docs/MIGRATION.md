@@ -176,17 +176,21 @@ H2 profile 回归也通过（11.5 秒启动）。
 | `engine-core` 排除 `seatunnel-hazelcast-shade` / `seatunnel-hazelcast` | 省 ~15 MB |
 | `seatunnel-common` 排除 `seatunnel-arrow` | Arrow 只在本地执行作业时用，省 ~17 MB |
 | 清理 `JobExecutorServiceImpl` 里 `ClientConfig` / `SeaTunnelClient` / `YamlSeaTunnelConfigBuilder` 等死 import | 编译期就会暴露，删掉后才能去掉对应依赖 |
+| `spring-boot-starter-test` 由 `provided` 改为 `test` | 测试库（assertj/mockito/byte-buddy/junit）13.6 MB 不再进 fat jar |
 
-**实测**：`seatunnel-app-1.0.3-SNAPSHOT.jar` 从 **170.4 MB → 123.1 MB**（lib 数 190 → 170），
+**实测**：`seatunnel-app-1.0.3-SNAPSHOT.jar` 从 **170.4 MB → 109.5 MB**（lib 数 190 → 151），
 删除 `target` 后全量重建 4 分钟，增量构建 45 秒。
+
+其中 13.6 MB 来自测试库泄漏：`spring-boot-starter-test` 在 app 模块里是 `provided`，
+被 repackage 一起打进了 fat jar（assertj + mockito + byte-buddy 8.8MB + junit + hamcrest）。
+改成 `test` 作用域后这些依赖不再进包。
 
 **剩余大头**（下一轮再动）：
 
 | 依赖 | 压缩后体积 | 说明 |
 |------|-----------|------|
-| `seatunnel-datasource-client` | 35.7 MB | 自家模块，shade 了 jackson/eclipse-collections/scala，解压后 102 MB，需要在它的 pom 里收窄 shade 范围 |
+| `seatunnel-datasource-client` | 35.7 MB | 自家模块，shade 了 eclipse-collections(35.8MB 解压)/seatunnel-api/scala/arrow，解压后 102.6 MB，其中自己的类只有 0.2 MB |
 | `seatunnel-transforms-v2` | 11.6 MB | `SchemaDerivationServiceImpl` 用了 `SQLTransform`，暂时删不掉 |
-| `byte-buddy` 8.8 MB + `assertj-core` | — | 测试库泄漏进运行时（`spring-boot-starter-test` 是 `provided` 但仍被打包），需要单独定位来源 |
 | `scala-library` 5.2 MB | — | 随 datasource-client / transforms 带进来 |
 
 **验证**（瘦身后重启，pg profile）：登录 ✅ / 连接器 46 source + 44 sink ✅ / 连接器表单 ✅ /

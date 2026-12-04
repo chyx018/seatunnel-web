@@ -237,7 +237,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <scope>provided</scope>
+            <!--
+              迁移：原来是 provided，结果 assertj/mockito/byte-buddy/junit 被 spring-boot
+              的 repackage 一起打进 fat jar（约 11MB 的纯测试依赖）。测试库按 test 作用域声明即可。
+            -->
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

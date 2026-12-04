@@ -80,7 +80,10 @@ java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNA
 - ~~作业提交仍走 `SeaTunnelClient`~~ → 已改为 REST（见 P2），但尚未在浏览器端走完整提交流程
 - ~~数据库仍是 H2/MySQL 方言，未切 PG~~ → PG profile 已可用（见 P3）
 
-### P2 引擎对接 2.3.11 → REST v2 🟡（已替换代理，待编译验证）
+### P2 引擎对接 2.3.11 → REST v2 ✅（提交链路 + 连接器元数据都已切 REST）
+
+> 连接器元数据（列表/动态表单）为什么要脱离本地插件目录、怎么从 `/option-rules` 还原，
+> 以及精度损失与验证记录，见 [`docs/CONNECTOR-METADATA.md`](./CONNECTOR-METADATA.md)。
 
 现状：**98 个文件**引用引擎内部 API，其中 **40 处**是 `org.apache.seatunnel.engine.client`。
 调用点很集中——只有 3 个类用 `SeaTunnelEngineProxy`：`SeaTunnelEngineMetricsExtractor`、

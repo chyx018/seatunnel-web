@@ -203,15 +203,16 @@ H2 profile 回归也通过（11.5 秒启动）。
 | `seatunnel-transforms-v2` | 11.6 MB | `SchemaDerivationServiceImpl` 用了 `SQLTransform`，暂时删不掉 |
 | `scala-library` | 约 5.2 MB | 仍由 transforms 等模块带入 |
 
-**验证**（方案 B 产物，H2 profile 重启）：启动 ✅（14.1 秒）/ 登录 ✅ /
+**验证**（方案 B 产物，PG profile 重启）：启动 ✅（13.0 秒）/ 登录 ✅ /
 连接器 46 source + 44 sink + 8 transform ✅ / 连接器表单 ✅ /
 数据源插件 14 个（11 JDBC/CDC + S3 + Kafka + ElasticSearch）✅ /
-`JDBC-Postgres` 动态表单 ✅ / 数据源列表 ✅ / 作业定义分页 ✅ / 用户分页 ✅。
-日志中没有因排除依赖导致的 `NoClassDefFoundError` / `NoSuchMethodError`；
-仅有未提供插件的 Console、MongoDB、FakeSource 可选类缺失警告。
+`JDBC-Postgres` 动态表单 ✅ / 数据源列表 ✅ / `local-pg` 实际连通与库列表 ✅ /
+作业定义分页 ✅ / 用户分页 ✅。日志中没有因排除依赖导致的
+`NoClassDefFoundError` / `NoSuchMethodError`；仅有未提供插件的 Console、MongoDB、FakeSource
+可选类缺失警告。
 
-> PG profile 的启动验证需要本机 `SEATUNNEL_DB_PASSWORD`；默认值 `seatunnel` 不一定等于实际实例密码。
-> 不要把实际密码写入仓库，使用环境变量或命令行参数覆盖即可。
+> PG profile 的启动验证需要本机 `SEATUNNEL_DB_USER` / `SEATUNNEL_DB_PASSWORD`；
+> 默认值不一定等于实际实例凭据。不要把实际密码写入仓库，使用环境变量或命令行参数覆盖即可。
 
 > 构建注意：本机 `JAVA_HOME` 指向 JDK 8，跨模块打包要显式切 17；
 > Windows 下增量编译偶尔卡在删除旧 class（文件被占用），加

@@ -20,7 +20,6 @@ import { useI18n } from 'vue-i18n'
 import { fetchWorkspaces, userLogin } from '@/service/user'
 import { useUserStore } from '@/store/user'
 import { useRouter } from 'vue-router'
-import type { FormRules } from 'naive-ui'
 import type { Router } from 'vue-router'
 import { useSettingStore } from '@/store/setting'
 
@@ -40,23 +39,9 @@ export function useForm() {
     },
     workspaces: [] as string[],
     rules: {
-      username: {
-        trigger: ['input', 'blur'],
-        validator() {
-          if (state.loginForm.username === '') {
-            return new Error(t('login.username_tips'))
-          }
-        }
-      },
-      password: {
-        trigger: ['input', 'blur'],
-        validator() {
-          if (state.loginForm.password === '') {
-            return new Error(t('login.password_tips'))
-          }
-        }
-      }
-    } as FormRules
+      username: [{ required: true, message: t('login.username_tips'), trigger: 'blur' }],
+      password: [{ required: true, message: t('login.password_tips'), trigger: 'blur' }]
+    }
   })
 
   onMounted(() => {

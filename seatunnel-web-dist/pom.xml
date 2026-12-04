@@ -71,6 +71,8 @@
                         <version>1.15.0</version>
                         <configuration>
                             <workingDirectory>${project.basedir}/../seatunnel-ui</workingDirectory>
+                            <nodeDownloadRoot>https://npmmirror.com/mirrors/node/</nodeDownloadRoot>
+                            <npmRegistryURL>https://registry.npmmirror.com</npmRegistryURL>
                         </configuration>
                         <executions>
                             <execution>
@@ -79,8 +81,8 @@
                                     <goal>install-node-and-npm</goal>
                                 </goals>
                                 <configuration>
-                                    <nodeVersion>v16.16.0</nodeVersion>
-                                    <npmVersion>8.19.2</npmVersion>
+                                    <nodeVersion>v20.19.0</nodeVersion>
+                                    <npmVersion>10.8.2</npmVersion>
                                 </configuration>
                             </execution>
                             <execution>
@@ -430,6 +432,8 @@
                         <version>1.15.0</version>
                         <configuration>
                             <workingDirectory>${project.basedir}/../seatunnel-ui</workingDirectory>
+                            <nodeDownloadRoot>https://npmmirror.com/mirrors/node/</nodeDownloadRoot>
+                            <npmRegistryURL>https://registry.npmmirror.com</npmRegistryURL>
                         </configuration>
                         <executions>
                             <execution>
@@ -438,8 +442,8 @@
                                     <goal>install-node-and-npm</goal>
                                 </goals>
                                 <configuration>
-                                    <nodeVersion>v16.16.0</nodeVersion>
-                                    <npmVersion>8.19.2</npmVersion>
+                                    <nodeVersion>v20.19.0</nodeVersion>
+                                    <npmVersion>10.8.2</npmVersion>
                                 </configuration>
                             </execution>
                             <execution>

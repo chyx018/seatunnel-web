@@ -17,6 +17,8 @@
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import Antd, { message } from 'ant-design-vue'
+import 'ant-design-vue/dist/reset.css'
 import App from './App'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import i18n from '@/locales'
@@ -32,10 +34,14 @@ document.head.appendChild(meta)
 const app = createApp(App)
 const pinia = createPinia()
 
+// 迁移期：全局消息先切到 Ant Design Vue，其余页面仍可使用 naive-ui 的 useMessage
+;(window as any).$message = message
+
 pinia.use(piniaPluginPersistedstate)
 app.config.globalProperties.trim = utils.trim
 
 app.use(router)
 app.use(pinia)
 app.use(i18n)
+app.use(Antd)
 app.mount('#app')

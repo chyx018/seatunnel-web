@@ -19,173 +19,212 @@ SeaTunnel是下一代超高性能、分布式、海量数据集成工具。它�
 如果你想知道更多关于SeaTunnel的设计。 👉🏻[设计](https://github.com/apache/seatunnel/issues/1947)
 
 
+## 说明：本仓库是 Fork
+
+本仓库 fork 自 [apache/seatunnel-web](https://github.com/apache/seatunnel-web)。
+相对基线提交 `b85d52b`（2026-12-03 从上游 `main` 导入的快照），本 Fork 已完成以下改造：
+
+- **JDK 17 + Spring Boot 3.5.16**（Spring Framework 6.2、Jakarta EE 注解）。
+- **新增 PostgreSQL 元数据库**（`pg` profile），H2 与 MySQL profile 仍然可用。
+- **引擎对接改为 SeaTunnel Engine 3.1.0 REST API v2**，不再使用 2.x 的 Java Client / Hazelcast 协议。
+- **连接器元数据改从引擎拉取**（`GET /option-rules`），不再扫描本地插件 jar。
+- **依赖瘦身**：应用 fat jar 从 170.4 MB 降到约 86.9 MB。
+
+完整的变更清单、逐提交记录和已知限制见 [FORK-CHANGES.md](FORK-CHANGES.md)；
+SQL 层迁移见 [docs/PG-SQL-CHANGES.md](docs/PG-SQL-CHANGES.md)，框架迁移见
+[docs/MIGRATION.md](docs/MIGRATION.md)，连接器元数据见
+[docs/CONNECTOR-METADATA.md](docs/CONNECTOR-METADATA.md)。
+
+## 兼容性
+
+| SeaTunnel Web 版本 | SeaTunnel 版本 | 文档 |
+|---|---|---|
+| 1.0.3-SNAPSHOT（本 Fork，`dev/engine-rest-v2`） | 3.1.0（REST API v2） | [FORK-CHANGES.md](FORK-CHANGES.md) |
+| 1.0.3-SNAPSHOT（上游） | 2.3.11 | [上游 README](https://github.com/apache/seatunnel-web/blob/main/README.md) |
+| 1.0.2 | 2.3.8 | [上游 1.0.2 文档](https://github.com/apache/seatunnel-web/blob/1.0.2-release/README.md) |
+
+> 说明：编译期 `seatunnel-api` / `seatunnel-engine-core` 依赖仍是 2.3.11（用于 `JobStatus`、`OptionRule` 等类型），
+> 但运行期的作业提交与元数据查询通过 HTTP 调用 SeaTunnel 3.1.0 引擎，因此 Web 与 Engine 不再要求同机、同安装路径。
+
 ## 如何开始
 
-注意:一些细节请参考 docs/QuickStart.md
+### 1 环境要求
 
-### 1 准备Apache SeaTunnel环境
+| 组件 | 要求 |
+|---|---|
+| JDK | **17+**（编译与运行） |
+| Maven | 3.6+（或使用仓库自带的 `./mvnw`） |
+| SeaTunnel Engine | **3.1.0 Zeta**，HTTP API 可达；默认 `http://localhost:8090`，可用 `SEATUNNEL_ENGINE_BASE_URL` 覆盖 |
+| 元数据库 | H2（内存，免安装）、PostgreSQL 16（`pg` profile）或 MySQL 8（默认 profile） |
+| Node.js | 16+（仅前端） |
 
-因为SeaTunnel Web使用SeaTunnel Java客户端来提交作业，所以运行SeaTunnel Web需要首先准备SeaTunnel Zeta Engine服务。
+本 Fork 通过 `POST /submit-job/upload` 提交作业、通过 `GET /job-info/{id}` 读取状态，
+因此 SeaTunnel Web 与引擎**不需要**相同的操作系统、主机或安装路径，也**不需要** `hazelcast-client.yaml`
+或 Zeta Client 节点。
 
-根据SeaTunnel Zeta Engine的使用要求，提交作业的SeaTunnel Client节点必须与运行作业的SeaTunnel Server节点具有相同的操作系统和安装目录结构。比如如果你想在本地IDEA中运行SeaTunnel Web，你必须在与IDEA相同的机器上安装和运行SeaTunnel Zeta引擎服务器。
+数据源插件是例外：它们仍在 Web 进程内运行，从本地 `${ST_WEB_BASEDIR_PATH}/datasource/*.jar` 加载。
 
-别担心，接下来的步骤将告诉您如何在不同情况下正确安装SeaTunnel Zeta Engine Server。
-### 2 在IDEA中运行SeaTunnel Web
+### 2 本地运行（IDEA 或命令行）
 
-如果您想部署和运行SeaTunnel Web，请转到 [3 Run SeaTunnel Web In Server](#3 Run SeaTunnel Web In Server)
+#### 2.1 准备元数据库
 
-#### 2.1 安装SeaTunnel Zeta引擎服务器
-有两种方法可以获得SeaTunnel安装包。从源代码构建或从SeaTunnel网站下载。
+三种 profile 任选其一。
 
-**此处使用的SeaTunnel版本仅用于编写本文档以向您展示所使用的过程，并不一定代表正确的版本。SeaTunnel Web和SeaTunnel Engine有严格的版本依赖关系，您可以通过确认具体的版本对应关系。现在只支持在本地构建SeaTunnel Web和SeaTunnel Zeta Engine，因为有必要确保SeaTunnel Web中的SeaTunnel-api与SeaTunnel Zeta Engine中的版本相同**
-##### 2.1.1 从源代码构建和部署
-* 从 https://seatunnel.apache.org/download 或 https://github.com/apache/seatunnel.git 获取源包
-* 请按照 [从源码构建 SeaTunnel 来构建 SeaTunnel](https://seatunnel.apache.org/zh-CN/docs/start-v2/locally/deployment/#从源码构建seatunnel)。
-* 在构建之后，需要设置一个环境变量`ST_WEB_BASEDIR_PATH`来表示数据源shade包的位置。将使用自定义类加载器来基于此加载数据源shade包。例如:`ST_WEB_BASEDIR_PATH=/seatunnel-web-dist/target/apache-seatunnel-web-1.0.3-SNAPSHOT/`
-然后你可以在`${Your_code_dir}/seatunnel-dist/target`下获取安装包，例如:`apache-seatunnel-2.3.11-bin.tar.gz`。
-* 执行`tar -zxvf apache-seatunnel-2.3.11-bin.tar.gz`解压安装包。
-* 运行`cd apache-seatunnel-2.3.11 & sh bin/seatunnel-cluster.sh -d`运行SeaTunnel Zeta Engine Server。
-* SeaTunnel Zeta Engine Server默认占用5801端口，请确认端口5801正在被SeaTunnelServer进程占用。
+**H2（最快，无需外部数据库）：**
 
-##### 2.1.2 下载安装程序包并进行部署
-下载安装包并部署SeaTunnel Zeta Engine Server的另一种安装方式是从 https://seatunnel.apache.org/download 下载安装包并部署。
+```bash
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+  --spring.profiles.active=h2 --server.port=8801
+```
 
-* 下载并安装连接器插件(一些第三方依赖包也会在此过程中自动下载并安装，如Hadoop jar)。您可以从 https://seatunnel.apache.org/docs/2.3.11/start-v2/locally/deployment 获得该步骤。
-* 运行`cd apache-seatunnel-2.3.11 & sh bin/seatunnel-cluster.sh -d`运行SeaTunnel Zeta Engine Server。
-#### 2.2 初始化数据库
+H2 表结构由 `script/seatunnel_server_h2.sql` 自动创建；H2 控制台在 `/h2`（`sa` / `sa`）。
 
-1. 编辑 `seatunnel-server/seatunnel-app/src/main/resources/script/seatunnel_server_env.sh` 文件, 填写已安装的数据库 address, port, username, and password. 下面是一个例子:
+**PostgreSQL 16：**
 
-    ```
-    export HOSTNAME="localhost"
-    export PORT="3306"
-    export USERNAME="root"
-    export PASSWORD="123456"
-    ```
-2. 执行命令 `sh seatunnel-server/seatunnel-app/src/main/resources/script/init_sql.sh` 如果运行过程中没有错误，则说明初始化成功。
+```bash
+psql -U postgres -c "create database seatunnel"
 
-#### 2.3 构建项目
+export SEATUNNEL_DB_URL=jdbc:postgresql://localhost:5432/seatunnel
+export SEATUNNEL_DB_USER=postgres
+export SEATUNNEL_DB_PASSWORD=postgres
 
-```shell
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+  --spring.profiles.active=pg --server.port=8801
+```
+
+`pg` profile 每次启动都会执行 `script/seatunnel_server_pg.sql`（`spring.sql.init.mode=always`）。
+脚本是幂等的，会创建 14 张表并写入 `admin/admin` 种子用户。
+
+**MySQL 8（上游默认）：** 先创建数据库，编辑 `seatunnel_server_env.sh` 后运行
+`sh seatunnel-server/seatunnel-app/src/main/resources/script/init_sql.sh`。
+JDBC URL 中的 `sql_mode=ANSI_QUOTES` 必须保留（已默认配置），这样同一份 Mapper SQL
+才能在 MySQL 与 PostgreSQL 上通用。
+
+#### 2.2 构建
+
+```bash
+export JAVA_HOME=/path/to/jdk-17
 sh build.sh code
 ```
 
-#### 2.4 配置应用程序并运行SeaTunnel Web后端服务器
+只构建后端模块：
 
-1. 编辑 `seatunnel-server/seatunnel-app/src/main/resources/application.yml` 写数据库连接信息
-
-![img.png](docs/images/application_config.png)
-
-2. 编辑 `seatunnel-server/seatunnel-app/src/main/resources/application.yml` 添加 `jwt.secretKey` 值. 例如: `https://github.com/apache/seatunnel` (注意: 不能太短).
-3. 复制 `apache-seatunnel-2.3.11/connectors/plugin-mapping.properties` 文件 到 `seatunnel-web/seatunnel-server/seatunnel-app/src/main/resources` 目录.
-4. 运行 `seatunnel-server/seatunnel-app/src/main/java/org/apache/seatunnel/app/SeatunnelApplication.java` 如果没有报错，说明seatunnel web后端服务启动成功。注意，你必须设置 `-DSEATUNNEL_HOME=${your_seatunnel_install_path}` 像这样:
-
-![img.png](docs/images/idea_st_home.png)
-
-由于数据源插件是动态加载的，所以需要设置相关的环境变量:
-
-![img.png](docs/images/st_web_basedir_path.png)
-
-#### 2.3 运行SeaTunnel Web Front End
-
+```bash
+./mvnw -Dmaven.test.skip=true -Dspotless.check.skip=true -Dspotless.apply.skip=true \
+  -pl seatunnel-server/seatunnel-app -am package
 ```
+
+fat jar 输出到 `seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar`
+（依赖瘦身后约 86.9 MB）。
+
+> 必须使用 `-Dmaven.test.skip=true`：上游测试代码不兼容 Spring Boot 3，`-DskipTests` 仍会编译测试源码。
+> 如果代码是 CRLF 换行，还需要跳过 spotless 检查。
+
+#### 2.3 启动后端
+
+```bash
+# SeaTunnel 3.1.0 HTTP API，默认 http://localhost:8090
+export SEATUNNEL_ENGINE_BASE_URL=http://localhost:8090
+
+# 生产环境务必覆盖仓库内置的开发用 JWT 密钥
+export JWT_SECRET=change-me-to-a-long-random-string
+
+# 可选：只有使用数据源插件时才需要
+export ST_WEB_BASEDIR_PATH=/path/to/run
+
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar \
+  --spring.profiles.active=pg --server.port=8801
+```
+
+说明：
+
+- `plugin-mapping.properties` 已在 `seatunnel-server/seatunnel-app/src/main/resources` 中，
+  **不需要**再从引擎安装目录复制。
+- 连接器元数据在启动时后台预热，缓存 30 分钟；可用
+  `GET /seatunnel/api/v1/connector/sync` 手动刷新。
+  追加候选连接器：`-Dseatunnel.web.engine.extra-plugins=source:Doris,sink:Doris`。
+- 不再需要 `hazelcast-client.yaml`，作业提交也不需要设置 `SEATUNNEL_HOME`。
+- 默认控制台账号：`admin` / `admin`。
+
+#### 2.4 可选：构建数据源插件
+
+数据源插件需要在 Web 进程内连接数据库，因此仍从本地磁盘加载：
+
+```bash
+./mvnw -Dmaven.test.skip=true -pl seatunnel-datasource/seatunnel-datasource-plugins -amd package
+mkdir -p run/datasource
+cp seatunnel-datasource/seatunnel-datasource-plugins/*/target/*-shaded.jar run/datasource/
+export ST_WEB_BASEDIR_PATH=$PWD/run
+```
+
+#### 2.5 运行前端
+
+前端代码与上游基线一致（Vue 3.2 + naive-ui + @antv/x6）：
+
+```bash
 cd seatunnel-ui
 npm install
 npm run dev
-
 ```
 
-如果操作正常，系统显示如下信息:
-
-```
-  ➜  Local:   http://127.0.0.1:5173/
-  ➜  Network: use --host to expose
-  ➜  press h to show help
-
-```
-
-在浏览器中访问 `http://127.0.0.1:5173/login` , 默认用户名和密码是 `admin/admin`
+在浏览器中访问 http://127.0.0.1:5173/login ，使用 `admin/admin` 登录。
 
 ### 3 在服务器上运行 SeaTunnel Web
-要在服务器上运行SeaTunnel Web，首先需要有一个SeaTunnel Zeta引擎服务器环境。如果还没有，可以参考以下步骤进行部署。
 
-#### 3.1 在Server Node中部署SeaTunnel Zeta Engine Server
+#### 3.1 准备 SeaTunnel Engine 3.1.0
 
-有两种方法可以获得SeaTunnel安装包。从源代码构建或从SeaTunnel网站下载。
+部署一个 SeaTunnel **3.1.0** Zeta 引擎（源码构建或下载 3.1.0 安装包），启动并确认其 HTTP API
+可从 Web 节点访问。Web 端默认连接 `http://<engine-host>:8090`，可用 `SEATUNNEL_ENGINE_BASE_URL` 覆盖。
+Web 节点不需要再部署 Zeta Client：作业提交和元数据查询都走 HTTP。
 
-**此处使用的SeaTunnel版本仅用于编写本文档以向您展示所使用的过程，并不一定代表正确的版本。SeaTunnel Web和SeaTunnel Engine有严格的版本依赖关系，您可以通过xxx确认具体的版本对应关系**
+#### 3.2 构建 Web 安装包
 
-##### 3.1.1 从源码编译
-* 从 https://seatunnel.apache.org/download 或 https://github.com/apache/seatunnel.git 获取源码包
-* 使用maven命令编译安装包 `./mvnw -U -T 1C clean install -DskipTests -D"maven.test.skip"=true -D"maven.javadoc.skip"=true -D"checkstyle.skip"=true -D"license.skipAddThirdParty" `
-* 然后您可以在`${您的代码目录}/seatunnel-dist/target`中获得安装包,例如:`apache-seatunnel-2.3.11-bin.tar.gz`
-
-##### 3.1.2 下载安装包
-获取 SeaTunnel Zeta 引擎服务安装包的另一种方式是从 https://seatunnel.apache.org/download 下载安装包并在线安装插件。
-
-* 下载并安装连接器插件(这个过程中也会自动下载和安装一些第三方依赖包,比如 hadoop jar)。您可以参考 https://seatunnel.apache.org/docs/2.3.11/start-v2/locally/deployment 获取详细步骤。
-* 完成上述步骤后,您将获得一个可以用于在服务器上安装 SeaTunnel Zeta 引擎服务的安装包。运行 `tar -zcvf apache-seatunnel-2.3.11-bin.tar.gz apache-seatunnel-2.3.11`
-
-##### 3.1.3 部署 SeaTunnel Zeta 服务端
-
-在完成 3.1.1 或 3.1.2 后您可以获得一个安装包 `apache-seatunnel-2.3.11-bin.tar.gz`,然后您可以将其复制到服务器节点并参考 https://seatunnel.apache.org/docs/seatunnel-engine/deployment 进行部署。
-
-##### 3.1.4 在 SeaTunnel Web 运行节点部署 SeaTunnel Zeta 客户端
-
-如果您使用 SeaTunnel Web,您需要在 SeaTunnel Web 运行节点部署一个 SeaTunnel Zeta 客户端。**如果 SeaTunnel Zeta 服务端和 SeaTunnel Web 在同一节点,您可以跳过此步骤**。
-
-* 将 `apache-seatunnel-2.3.11-bin.tar.gz` 复制到 SeaTunnel Web 节点并解压,解压**到与 SeaTunnel Zeta 服务端节点相同的路径下**。
-* 和 SeaTunnel Zeta 服务端节点相同,设置 `SEATUNNEL_HOME` 环境变量。
-* 参考 https://seatunnel.apache.org/docs/seatunnel-engine/deployment#6-config-seatunnel-engine-client 配置 `hazelcast-client.yaml`。
-* 运行 `$SEATUNNEL_HOME/bin/seatunnel.sh --config $SEATUNNEL_HOME/config/v2.batch.config.template`,如果该作业运行结束,表示客户端部署成功。
-
-#### 3.2 从源码构建 SeaTunnel Web 安装包
-
-```
+```bash
 cd seatunnel-web
+export JAVA_HOME=/path/to/jdk-17
 sh build.sh code
 ```
 
-然后您可以在 `seatunnel-web/seatunnel-web-dist/target/apache-seatunnel-web-${project.version}.tar.gz` 目录中获得安装包。
+安装包输出到 `seatunnel-web/seatunnel-web-dist/target/apache-seatunnel-web-${project.version}.tar.gz`。
+
+> `docker/` 镜像和 `seatunnel-web-dist` 打包描述仍是上游基线，基础镜像为 JDK 8。
+> 部署时请使用 JDK 17 运行时；构建镜像前需要先更新 Dockerfile。
 
 #### 3.3 安装
 
-将 `apache-seatunnel-web-${project.version}.tar.gz` 复制到服务器节点并解压。
-
-```shell
+```bash
 tar -zxvf apache-seatunnel-web-${project.version}.tar.gz
 ```
 
-#### 3.4 初始化数据库
+#### 3.4 初始化元数据库
 
-1. 编辑 `apache-seatunnel-web-${project.version}/script/seatunnel_server_env.sh` 文件, 填写已安装的数据库 address, port, username, and password. 例如:
+- PostgreSQL：先创建数据库（例如 `create database seatunnel;`），`pg` profile 会在启动时自动建表。
+- MySQL：编辑 `apache-seatunnel-web-${project.version}/script/seatunnel_server_env.sh`，
+  然后运行 `sh apache-seatunnel-web-${project.version}/script/init_sql.sh`。
 
-    ```
-    export HOSTNAME="localhost"
-    export PORT="3306"
-    export USERNAME="root"
-    export PASSWORD="123456"
-    ```
-2. 运行初始化脚本 `sh apache-seatunnel-web-${project.version}/script/init_sql.sh` 如果操作过程中没有错误,表示初始化成功。
+#### 3.5 配置并启动后端
 
-#### 3.5 配置应用并运行 SeaTunnel Web 后端服务
+启动前设置数据库与引擎相关环境变量：
 
-* 编辑 `apache-seatunnel-web-${project.version}/conf/application.yml` 在文件中填写数据库连接信息和数据服务接口相关信息。
-* 编辑 `apache-seatunnel-web-${project.version}/conf/application.yml` 文件, 填写 `jwt.secretKey` 密钥. 例如: `https://github.com/apache/seatunnel` (注意: 不能太短).
+```bash
+export SEATUNNEL_ENGINE_BASE_URL=http://<engine-host>:8090
+export JWT_SECRET=<long-random-secret>
+# pg profile 使用：
+export SEATUNNEL_DB_URL=jdbc:postgresql://<db-host>:5432/seatunnel
+export SEATUNNEL_DB_USER=<user>
+export SEATUNNEL_DB_PASSWORD=<password>
+# 可选，数据源插件使用：
+export ST_WEB_BASEDIR_PATH=/path/to/apache-seatunnel-web-<version>
+```
 
-![image](docs/images/application_config.png)
+使用 `pg`（或 `h2` / 默认 MySQL）profile 启动：
 
-* 复制 `$SEATUNNEL_HOME/config/hazelcast-client.yaml` 到 `apache-seatunnel-web-${project.version}/conf/`
-* 复制 `apache-seatunnel-2.3.11/connectors/plugin-mapping.properties` 文件到 `apache-seatunnel-web-${project.version}/conf/` 目录.
-
-#### 3.6 运行 SeaTunnel Web
-
-```shell
+```bash
 cd apache-seatunnel-web-${project.version}
 sh bin/seatunnel-backend-daemon.sh start
 ```
 
-在浏览器中访问 http://127.0.0.1:8801/ui/ , 默认用户名和密码是 admin/admin.
+在浏览器中访问 http://127.0.0.1:8801/ui/ ，默认用户名和密码是 `admin/admin`。
 
 ### 如何使用
 

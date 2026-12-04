@@ -107,6 +107,6 @@
     <select id="queryUserNames" resultType="java.lang.String">
         select username
         from "user"
-        where #{searchName} IS NULL OR username LIKE concat('%', #{searchName}, '%')
+        where cast(#{searchName} as varchar) IS NULL OR username LIKE concat('%', cast(#{searchName} as varchar), '%')
     </select>
 </mapper>

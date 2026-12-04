@@ -24,7 +24,7 @@
     <select id="getWorkspaceNames" resultType="java.lang.String">
         select workspace_name
         from workspace
-        where #{searchName} IS NULL OR workspace_name LIKE concat('%', #{searchName}, '%')
+        where cast(#{searchName} as varchar) IS NULL OR workspace_name LIKE concat('%', cast(#{searchName} as varchar), '%')
         order by update_time desc
     </select>
 </mapper>

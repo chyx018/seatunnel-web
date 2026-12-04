@@ -105,21 +105,19 @@ JsonPath / Split / TableRename），同样靠探测过滤。
 
 ## 4. 精度损失（必须知道）
 
-REST 载荷比内存里的 `OptionRule` 少信息，有两处回不去：
+REST 载荷比内存里的 `OptionRule` 少信息，仍有两处限制：
 
-1. **单选/枚举拿不到候选值**。引擎序列化时 `SingleChoiceOption` 和枚举类型只剩一个类名字符串
-   （例如 `org.apache.seatunnel.connectors.seatunnel.kafka.config.StartMode`），
-   而且这个类不在 Web 端 classpath 上，没法反射出枚举常量。
-   结果：`start_mode`、`format`、`auth_type` 这类字段从下拉框退化成文本框，用户得自己敲允许值
-   （好在它们的 `description` 里通常列了可选值）。
+1. **单选/枚举的候选值取决于引擎是否返回 `optionValues`**。新版 3.1 的
+   `/option-rules` 会在选项里带 `optionValues`，本仓库已把它还原成 `SingleChoiceOption`
+   （前端渲染为下拉框）。但当前验证用的引擎构建（`3.1.0`，git `2d3983a`）对
+   `FakeSource` / `Jdbc` / `Kafka` 等连接器**没有返回该字段**，此时枚举字段仍退化为文本输入。
+   要彻底解决需要升级/修补引擎，或在 Web 端持有与引擎同版本的 connector jar
+   （后者会破坏当前的依赖瘦身和跨机部署，不建议）。
 2. **`valueConstraints` 不做前端校验**。例如 "`start_mode.timestamp` 只在 `start_mode=timestamp` 时有效"
    这类约束不会体现在表单上，填错要到提交作业时由引擎报错。
 
-要彻底解决只能让 Web 端持有与引擎同版本的 connector jar（即把 `seatunnel-api` 升到 3.1.0 并重新对齐
-所有 2.3.11 依赖），那是 P6 依赖清理的范围，不在本次。
-
 个别连接器的选项类型是匿名内部类，引擎序列化出来是 `...OptionBuilder$13$1@38dad05e` 这种
-不可解析的字符串，同样按 String 处理。
+不可解析的字符串，没有 `optionValues` 时同样按 String 处理。
 
 ---
 

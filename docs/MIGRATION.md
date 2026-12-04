@@ -46,7 +46,8 @@ mvn -s /g/code/seatunnel-console/build/settings.xml -Dmaven.test.skip=true \
 ```
 
 > 两个 skip 参数都必须加：① fork 是 zip 解压的，CRLF 会触发 spotless 格式检查；
-> ② 测试代码在 Boot 3 下编译不过（`-DskipTests` 不够，要用 `-Dmaven.test.skip=true`）。
+> ② 测试代码已修复 Boot 3 编译问题（`@LocalServerPort` 包名、`javax.annotation.Nullable`），
+> `mvn test-compile` 可通过；但测试执行依赖外部服务，打包仍用 `-Dmaven.test.skip=true`。
 
 启动（H2 内存库，无需 MySQL）：
 
@@ -77,7 +78,7 @@ java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNA
 
 - ~~登录接口未验证通过（内置 admin 的密码是哈希，需要走一次正常注册/改密流程）~~（待验证）
 - 前端 `seatunnel-ui` 未构建，`/ui/` 会是 404
-- ~~作业提交仍走 `SeaTunnelClient`~~ → 已改为 REST（见 P2），但尚未在浏览器端走完整提交流程
+- ~~作业提交仍走 `SeaTunnelClient`~~ → 已改为 REST（见 P2）；提交、状态轮询、DAG/指标读取、Savepoint 恢复均已用探针验证（浏览器端完整流程仍待回归）
 - ~~数据库仍是 H2/MySQL 方言，未切 PG~~ → PG profile 已可用（见 P3）
 
 ### P2 引擎对接 2.3.11 → REST v2 ✅（提交链路 + 连接器元数据都已切 REST）
@@ -100,17 +101,17 @@ java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNA
 | `getClusterHealthMetrics()` | `GET /overview`（扁平化 Map） | ✅ |
 | `getAllRunningJobMetricsContent()` | `GET /running-jobs` | ✅ |
 | `pauseJob(id)` | `POST /stop-job` + `isStopWithSavePoint=true` | ✅ |
-| `getJobInfo(id)` | 3.1.0 DAG 结构需重新建模 | ⛔ 标记 `@Deprecated` + 抛异常 |
-| `restoreJob(...)` | 3.x 需重新提交配置（`/submit-job` + `isStartWithSavePoint`） | ⛔ 标记 `@Deprecated` + 抛异常 |
+| `getJobInfo(id)` | 3.1 的 `jobDag`（`vertexInfoMap` 是数组、无 `connectorType`） | ✅ `getJobDagJson()` 转成 Web 端 Map 结构 |
+| `restoreJob(...)` | `POST /submit-job/upload?jobId=...&isStartWithSavePoint=true`，重新上传原配置 | ✅ 配置从 `JobInstance.jobConfig` 读取 |
 
 剩余待做：
 
 | 文件 | 现状 | 目标 |
 |---|---|---|
-| `service/impl/JobExecutorServiceImpl` | `SeaTunnelClient` 直接提交作业 | ✅ **已改为 REST**：`SeaTunnelEngineProxy.submitJob()` → `POST /submit-job/upload`（multipart 字段名 `jobFile`），返回 jobId 落库；状态由线程池轮询 `/job-info/{id}` 直到终态 |
-| `thirdparty/engine/SeaTunnelEngineMetricsExtractor` | 解析 `JobDAGInfo`、pipeline 字符串 | 改为解析 `/job-info/{id}` 的 JSON，用自己的 DTO |
+| `service/impl/JobExecutorServiceImpl` | `SeaTunnelClient` 直接提交作业 | ✅ **已改为 REST**：`submitJob()` → `POST /submit-job/upload`（multipart 字段名 `config_file`），返回 jobId 落库；状态由线程池轮询 `/job-info/{id}` 直到终态。恢复走同一上传接口 + `isStartWithSavePoint=true` |
+| `thirdparty/engine/SeaTunnelEngineMetricsExtractor` | 解析 2.x 的 `pipelineStateMapperMap` 和数组指标 | ✅ 改为解析 3.1 `diagnostics.pipelines` 与 `metrics` 聚合值；2.x 的按 pipeline 数组指标已不存在，聚合值归到首个 pipeline |
 | `controller/TableSchemaController`、`SchemaDerivationController` | 用 `TableSchema`/Calcite | 降级为 JDBC `DatabaseMetaData` 或移除 |
-| `ConnectorController`、动态表单 | `OptionRule`（引擎 api） | 改调 `GET /option-rules?type=&plugin=` |
+| `ConnectorController`、动态表单 | `OptionRule`（引擎 api） | ✅ 改调 `GET /option-rules?type=&plugin=`；`optionValues` 存在时还原为下拉框 |
 
 策略：**先保编译**（暂时留着 2.3.11 的 jar 当"编译脚手架"），逐个把调用点换成 REST，
 全部换完后从 `pom.xml` 里删掉 59 处 `${seatunnel-framework.version}` 依赖。
@@ -150,10 +151,13 @@ H2 profile 回归也通过（11.5 秒启动）。
 
 **注意**：原 MySQL 与 H2 profile 仍可用。若 PG 表结构改了，用 `drop table ... cascade` 重建（DDL 是 `if not exists`，不会改已有表）。
 
-### P4 安全与认证 ⬜
+### P4 安全与认证 ✅（无需重写）
 
-- Spring Security 5.6 → 6.5：`WebSecurityConfigurerAdapter` 已删除，改 `SecurityFilterChain` Bean
-- JWT 依赖 `jjwt` 需升级到 0.12.x（API 变了：`Jwts.parser().verifyWith()`）
+- 本工程没有使用 Spring Security 的 Web 过滤器链：鉴权由 `AuthenticationInterceptor` 完成，
+  Spring Security 只用于 LDAP（`spring-security-core` / `spring-security-ldap`）。
+  因此不存在 `WebSecurityConfigurerAdapter` → `SecurityFilterChain` 的迁移项。
+- `jjwt` 保持 0.10.7；JDK 17 下登录、签发和校验 token 均已验证通过。
+  升级到 0.12.x 属于可选依赖升级，不是本次迁移的阻塞项。
 
 ### P5 前端 naive-ui → 自建设计系统 ⬜
 
@@ -218,7 +222,8 @@ H2 profile 回归也通过（11.5 秒启动）。
 > Windows 下增量编译偶尔卡在删除旧 class（文件被占用），加
 > `-Dmaven.compiler.useIncrementalCompilation=false` 可绕过。
 
-- `seatunnel-web-dist` 的 assembly 描述符、`docker/` 里的 Dockerfile 换 JDK 17 基础镜像
+- ✅ `docker/backend.dockerfile` 已换 `eclipse-temurin:17-jre-alpine`，端口改为 8801（镜像尚未实际构建验证）
+- ✅ `build.sh code` 已加 `-Dmaven.test.skip=true` 与 spotless skip，避免测试执行依赖外部服务和 CRLF 导致打包失败
 
 ## 验证清单（每阶段跑一遍）
 

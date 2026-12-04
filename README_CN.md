@@ -117,7 +117,8 @@ sh build.sh code
 fat jar 输出到 `seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar`
 （依赖瘦身后约 86.9 MB）。
 
-> 必须使用 `-Dmaven.test.skip=true`：上游测试代码不兼容 Spring Boot 3，`-DskipTests` 仍会编译测试源码。
+> `build.sh` 会跳过测试编译与执行，因为测试依赖外部服务（MySQL、Kafka、Zeta 等）。
+> Jakarta / Boot 3 的导入修复后，`mvn test-compile` 已能通过；spotless skip 用于避免 CRLF 换行触发格式检查。
 > 如果代码是 CRLF 换行，还需要跳过 spotless 检查。
 
 #### 2.3 启动后端
@@ -187,8 +188,9 @@ sh build.sh code
 
 安装包输出到 `seatunnel-web/seatunnel-web-dist/target/apache-seatunnel-web-${project.version}.tar.gz`。
 
-> `docker/` 镜像和 `seatunnel-web-dist` 打包描述仍是上游基线，基础镜像为 JDK 8。
-> 部署时请使用 JDK 17 运行时；构建镜像前需要先更新 Dockerfile。
+> Dockerfile 已改为 `eclipse-temurin:17-jre-alpine`，暴露端口 8801。
+> `build.sh code` 会跳过测试编译和 spotless 检查，因为上游测试源码不兼容 Spring Boot 3，
+> 且 CRLF 换行会触发格式检查失败。
 
 #### 3.3 安装
 

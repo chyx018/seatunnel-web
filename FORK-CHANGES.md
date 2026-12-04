@@ -13,8 +13,9 @@
 | Fork 仓库 | `https://github.com/chyx018/seatunnel-web.git` |
 | 对比基线 | `b85d52b` — `chore: fork apache/seatunnel-web main (baseline, read-only reference)`，2026-12-03，取自上游 `main`，版本 `1.0.3-SNAPSHOT` |
 | 当前分支 | `dev/engine-rest-v2` |
-| 当前 HEAD | `3c09a41` — `docs: record plan B runtime verification`，2026-12-04 |
-| 变更规模 | 12 个提交，93 个文件，+2409 / −791 行（含文档） |
+| 初版迁移 HEAD | `3c09a41` — `docs: record plan B runtime verification`，2026-12-04（12 个提交，93 个文件，+2409 / −791） |
+| 本轮限制修复 | `cb2e1ee` — `fix(engine): support DAG, metrics and savepoint restore on 3.1 REST`（8 个代码/构建文件，+318 / −248） |
+| 当前文档提交 | 本文档所在提交（更新限制修复记录与 README） |
 
 复现对比：
 
@@ -37,7 +38,7 @@ git log --reverse --stat b85d52b..HEAD
 | API 文档 | springfox / Swagger 2 | **移除**（Boot 3 不兼容），仅保留 `swagger-annotations` | `e1e899b` |
 | 依赖体积 | fat jar 约 170.4 MB | **约 86.9 MB**（多轮瘦身） | `3accb41`、`a9f31f9`、`85477cd` |
 | 前端 | Vue 3.2 + naive-ui + @antv/x6 | **未改动**（仍是基线代码） | — |
-| 镜像 / 分发包 | JDK 8 基础镜像、上游 assembly | **未改动**（仍按基线产出） | — |
+| 镜像 / 分发包 | JDK 8 基础镜像、上游 assembly | **Dockerfile 已换 JDK 17 / 端口 8801；build.sh 跳过测试编译与 spotless** | 本轮修复 |
 
 ## 3. 各项修改详解
 
@@ -93,16 +94,24 @@ PG DDL 的逐条转换规则、参数顺序推导和验证记录见 [`docs/PG-SQ
 | `getClusterHealthMetrics()` | `GET /overview` | 已迁移 |
 | `getAllRunningJobMetricsContent()` | `GET /running-jobs` | 已迁移 |
 | `pauseJob(id)` | `POST /stop-job` + `isStopWithSavePoint=true` | 已迁移 |
-| `getJobInfo(id)` | 3.1.0 DAG 结构不同，需重新建模 | 标记 `@Deprecated`，调用抛 `UnsupportedOperationException` |
-| `restoreJob(...)` | 3.x 需携带配置重新 `POST /submit-job` | 标记 `@Deprecated`，调用抛 `UnsupportedOperationException` |
+| `getJobInfo(id)` | `GET /job-info/{id}` → `jobDag` 转换为 Web 端 Map 结构 | 已迁移（`getJobDagJson`） |
+| `restoreJob(...)` | `POST /submit-job/upload?jobId=...&isStartWithSavePoint=true`，重新上传配置 | 已迁移 |
 
 作业提交链路 `JobExecutorServiceImpl` 同步改造：
 
-- 读取 HOCON 配置，调用 `POST /submit-job/upload`（multipart 字段 `jobFile`）提交；
+- 读取 HOCON 配置，调用 `POST /submit-job/upload`（multipart 字段 **`config_file`**）提交；
 - 返回的 `jobId` 写入 `job_engine_id`；
 - 在线程池中轮询 `GET /job-info/{id}`，到达终态后调用 `jobInstanceService.complete(...)`；
 - 提交失败统一标记作业为 `FAILED`；
 - 兼容 2.x `CANCELED` 与 3.x `CANCELLED` 状态拼写。
+
+DAG 与指标同步适配：
+
+- 3.1 的 `jobDag.vertexInfoMap` 是数组且没有 `connectorType`，`getJobDagJson()` 将其转换成
+  「vertexId → {vertexId, type, connectorType}」的 Map，`connectorType` 从 `vertexName` 提取；
+- 3.1 的 pipeline 状态在 `diagnostics.pipelines`，指标是 job 级聚合值；`SeaTunnelEngineMetricsExtractor`
+  改为解析这两个结构，并为每个 pipeline 建指标行（聚合值归到第一个 pipeline）；
+- Savepoint 恢复从 `JobInstance.jobConfig` 读取原配置重新上传，成功后更新 `job_engine_id` 并继续轮询状态。
 
 收益：Web 端不再需要与引擎同机、同安装路径，也不需要 `hazelcast-client.yaml`，只要 HTTP 端口可达即可。
 
@@ -121,7 +130,9 @@ PG DDL 的逐条转换规则、参数顺序推导和验证记录见 [`docs/PG-SQ
 - transform 名单在代码中兜底（`DEFAULT_TRANSFORMS`），同样通过探测过滤。
 - 可用 `-Dseatunnel.web.engine.extra-plugins=source:Doris,sink:Doris` 追加候选。
 - 刷新入口：`GET /seatunnel/api/v1/connector/sync`；缓存 TTL 30 分钟，失败后冷却 1 分钟。
-- 已知精度损失：枚举/单选字段在 REST 载荷中只剩类名字符串，表单退化为文本输入；`valueConstraints` 被忽略。
+- 已知精度损失：`optionValues` 被还原成 `SingleChoiceOption`（下拉框），但当前验证的引擎构建
+  （3.1.0，git `2d3983a`）没有在 `/option-rules` 中返回该字段，因此枚举字段仍可能退化为文本输入；
+  `valueConstraints` 仍被忽略。
 
 详见 [`docs/CONNECTOR-METADATA.md`](docs/CONNECTOR-METADATA.md)。
 
@@ -165,6 +176,9 @@ PG DDL 的逐条转换规则、参数顺序推导和验证记录见 [`docs/PG-SQ
 | `a9f31f9` | 2026-12-04 12:39 | `fix(deps): 测试库不再打进 fat jar，170.4MB -> 109.5MB` |
 | `85477cd` | 2026-12-04 13:48 | `perf(deps): trim datasource client shaded runtime` |
 | `3c09a41` | 2026-12-04 13:51 | `docs: record plan B runtime verification` |
+| `a04908d` | 2026-12-04 14:24 | `docs: document fork changes and update README for Spring Boot 3 / PG / REST v2` |
+| `cb2e1ee` | 2026-12-04 14:54 | `fix(engine): support DAG, metrics and savepoint restore on 3.1 REST` |
+| 本次文档提交 | 2026-12-04 | `docs: record the restriction fixes and update build/runtime notes` |
 
 ## 5. 对使用者的影响
 
@@ -188,22 +202,33 @@ PG DDL 的逐条转换规则、参数顺序推导和验证记录见 [`docs/PG-SQ
 ### 5.3 构建注意
 
 - 本机 `JAVA_HOME` 必须指向 JDK 17，否则会报 `invalid target release: 17`。
-- 跨模块打包建议使用 `-Dmaven.test.skip=true`：基线测试代码在 Boot 3 下无法编译，`-DskipTests` 仍会编译测试源码。
+- `sh build.sh code` 已内置 `-Dmaven.test.skip=true` 和 spotless skip，可直接产出安装包。
+- 直接调用 Maven 时建议加 `-Dmaven.test.skip=true`：测试执行依赖外部服务；测试源码本身已能 `test-compile`。
 - 从 zip 解压的代码是 CRLF 换行，可能触发 spotless 检查失败，本地构建可加 `-Dspotless.check.skip=true -Dspotless.apply.skip=true`。
 
 ## 6. 已知限制与未完成项
 
+### 6.1 本轮已解决（2026-12-04）
+
+| 项 | 修复内容 | 验证 |
+|---|---|---|
+| 作业 DAG 详情 | 新增 `getJobDagJson()`，把 3.1 的数组式 `vertexInfoMap` 转成 Web 端 Map，并从 `vertexName` 提取 `connectorType` | 对运行中/已完成作业调用，返回 `FakeSource`→`Console` 图 |
+| 作业指标 | `SeaTunnelEngineMetricsExtractor` 改读 3.1 的 `diagnostics.pipelines` 与 job 级聚合 `metrics` | 运行中/已完成作业均返回 pipeline 状态与读写行数 |
+| Savepoint 恢复 | `restoreJob` 改为 `POST /submit-job/upload?jobId=...&isStartWithSavePoint=true`，配置取自 `JobInstance.jobConfig` | 实测：提交流作业 → stop with savepoint → 恢复 → RUNNING |
+| 作业提交字段 | multipart 字段从 `jobFile` 修正为 3.1 要求的 `config_file` | 实测提交 1 行批作业，2 秒后 FINISHED |
+| 连接器下拉（有条件） | `/option-rules` 返回 `optionValues` 时还原为 `SingleChoiceOption` | 代码已就绪；当前引擎构建未返回该字段，枚举仍可能为文本 |
+| Docker 镜像 | 基础镜像改为 `eclipse-temurin:17-jre-alpine`，端口改 8801 | Dockerfile 已更新，镜像未实际构建 |
+| 打包脚本 | `build.sh code` 增加 `-Dmaven.test.skip=true` 和 spotless skip | 已执行完整打包 |
+
+### 6.2 仍存在的限制
+
 | 项 | 现状 | 说明 |
 |---|---|---|
-| 作业 DAG 详情 | 不可用 | `SeaTunnelEngineMetricsExtractor` 仍调用 `getJobInfo()`，该方法在 3.1.0 下抛 `UnsupportedOperationException`；DAG JSON 尚未重新建模 |
-| Savepoint 恢复 | 不可用 | `restoreJob(...)` 抛异常；3.x 需要携带配置重新提交 |
-| 连接器表单完整性 | 部分降级 | 枚举/单选项缺少候选值，退化为文本输入；`valueConstraints` 不做前端校验 |
+| 连接器表单完整性 | 取决于引擎 | 当前引擎构建不返回 `optionValues`，枚举字段仍退化为文本；`valueConstraints` 不做前端校验 |
 | 前端 | 未迁移 | 仍是 Vue 3.2 + naive-ui + @antv/x6；设计系统替换（MIGRATION P5）未开始 |
-| Docker 镜像 | 未更新 | `docker/backend.dockerfile` 仍是 `openjdk:8-jre-alpine`，需在部署前改为 JDK 17 镜像 |
-| 分发包 assembly | 未验证 | `seatunnel-web-dist` 未针对 JDK 17 / PG 做专门调整 |
-| Spring Security 6 迁移 | 未完成 | 仍使用自定义 Interceptor + jjwt 0.10.7，未改为 `SecurityFilterChain`（MIGRATION P4） |
+| 分发包内容 | 已产出，未启动验证 | `build.sh` 产出约 364 MB 的 zip/tar.gz；未解压后启动验证 |
 | Script 相关 Mapper | 死代码 | `ScriptMapper` 等无 SQL、无表、无调用方，未在本次处理 |
-| 测试代码 | 未适配 | Boot 3 下测试源码无法编译，构建需跳过测试编译 |
+| 测试代码 | 仅编译 | `@LocalServerPort` 与 `javax.annotation.Nullable` 已修复，`mvn test-compile` 通过；打包与 CI 仍跳过测试执行（依赖外部服务） |
 
 ## 7. 验证记录摘要
 
@@ -220,6 +245,10 @@ PG DDL 的逐条转换规则、参数顺序推导和验证记录见 [`docs/PG-SQ
 | 分页 | 用户、作业定义分页正常；`pageNo=0` 不再报负偏移 |
 | 新增/删除用户 | PG identity 回填正常 |
 | fat jar | 86.9 MB，无因依赖排除导致的类加载错误 |
+| 作业提交（REST） | 提交 1 行 FakeSource→Console 批作业，1 秒后 FINISHED |
+| DAG/指标读取 | 运行中与已完成作业均返回正确顶点、连接器名和读写行数 |
+| Savepoint 恢复 | stop with savepoint → `SAVEPOINT_DONE` → 恢复为 RUNNING |
+| 打包脚本 | `build.sh code` 完整执行成功 |
 
 ## 8. 相关文档
 

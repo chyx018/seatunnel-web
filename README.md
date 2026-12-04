@@ -122,8 +122,9 @@ To build only the backend module:
 The fat jar is written to `seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT.jar`
 (about 86.9 MB after dependency trimming).
 
-> `-Dmaven.test.skip=true` is required because the upstream test sources are not Spring Boot 3 compatible;
-> `-DskipTests` still compiles them. The spotless skips are useful when the checkout uses CRLF line endings.
+> `build.sh` skips test compilation/execution because the test suite needs external services
+> (MySQL, Kafka, Zeta, etc.). After the Jakarta / Boot 3 import fixes, `mvn test-compile` succeeds;
+> the spotless skips are useful when the checkout uses CRLF line endings.
 
 #### 2.3 Start the backend
 
@@ -194,8 +195,9 @@ sh build.sh code
 
 The package is written to `seatunnel-web/seatunnel-web-dist/target/apache-seatunnel-web-${project.version}.tar.gz`.
 
-> The `docker/` image and the `seatunnel-web-dist` assembly are still the upstream baseline and use a
-> JDK 8 base image. Use a JDK 17 runtime when deploying, and update the Dockerfile before building images.
+> The Dockerfile now uses `eclipse-temurin:17-jre-alpine` and exposes port 8801.
+> `build.sh code` skips test compilation and spotless checks because the upstream test sources
+> are not Spring Boot 3 compatible and a CRLF checkout would fail the format check.
 
 #### 3.3 Install
 

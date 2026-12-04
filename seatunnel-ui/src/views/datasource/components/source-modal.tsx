@@ -16,19 +16,11 @@
  */
 
 import { defineComponent, PropType } from 'vue'
-import {
-  NSpace,
-  NModal,
-  NCard,
-  NButton,
-  NTabs,
-  NTabPane,
-  NEmpty
-} from 'naive-ui'
+import { Button, Empty, Modal, TabPane, Tabs } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useSource } from './use-source'
 import styles from './source-model.module.scss'
-import type { SelectOption } from 'naive-ui'
+import type { SourceOption } from './use-source'
 
 const props = {
   show: {
@@ -55,16 +47,23 @@ const SourceModal = defineComponent({
     }
 
     return () => (
-      <NModal show={props.show} onMaskClick={onCancel} onEsc={onCancel}>
-        <NCard
-          class={styles.content}
-          title={t('datasource.choose_datasource_type')}
-        >
-          <NTabs>
-            {state.types.map((item) => (
-              <NTabPane name={item.key} tab={item.label} key={item.key}>
+      <Modal
+        open={props.show}
+        title={t('datasource.choose_datasource_type')}
+        width={800}
+        onCancel={onCancel}
+        footer={
+          <Button onClick={onCancel}>{t('datasource.cancel')}</Button>
+        }
+      >
+        <Tabs>
+          {state.types.map((item) => (
+            <TabPane key={item.key} tab={item.label}>
+              {item.children.length === 0 ? (
+                <Empty />
+              ) : (
                 <div class={styles['types']}>
-                  {item?.children.map((slip: SelectOption) => (
+                  {item.children.map((slip: SourceOption) => (
                     <div
                       class={styles.itemBox}
                       onClick={() => handleTypeSelect(slip.label as string)}
@@ -74,15 +73,11 @@ const SourceModal = defineComponent({
                     </div>
                   ))}
                 </div>
-                {item.children.length === 0 && <NEmpty />}
-              </NTabPane>
-            ))}
-          </NTabs>
-          <NSpace justify='end'>
-            <NButton onClick={onCancel}>{t('datasource.cancel')}</NButton>
-          </NSpace>
-        </NCard>
-      </NModal>
+              )}
+            </TabPane>
+          ))}
+        </Tabs>
+      </Modal>
     )
   }
 })

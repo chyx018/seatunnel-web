@@ -16,9 +16,11 @@
  */
 
 import { defineComponent, PropType } from 'vue'
-import { NText } from 'naive-ui'
+import { Typography } from 'ant-design-vue'
 import { isBoolean, isNumber, isPlainObject } from 'lodash'
 import styles from './json-highlight.module.scss'
+
+const { Text } = Typography
 
 const props = {
   params: {
@@ -41,32 +43,30 @@ const JsonHighlight = defineComponent({
 
 const syntaxHighlight = (json: string) => {
   if (!isPlainObject(JSON.parse(json))) return ''
-  const lines = [<NText v-html={'{'}></NText>]
+  const lines = [<Text>{'{'}</Text>]
   const entries = Object.entries(JSON.parse(json))
   for (let i = 0, len = entries.length; i < len; i++) {
     const [key, value] = entries[i]
-    let type = ''
+    let type: 'secondary' | 'warning' | 'success' = 'success'
     if (isBoolean(value) || value === null) {
-      type = 'info'
+      type = 'secondary'
     } else if (isNumber(value)) {
       type = 'warning'
-    } else {
-      type = 'success'
     }
     lines.push(
-      <NText tag='div' class={styles['line']}>
-        <NText type='error'>"{key}": </NText>
+      <div class={styles['line']}>
+        <Text type='danger'>"{key}": </Text>
         {isPlainObject(value) ? (
           syntaxHighlight(JSON.stringify(value))
         ) : (
-          <NText type={type}>
+          <Text type={type}>
             "{value}"{i !== len - 1 ? ',' : ''}
-          </NText>
+          </Text>
         )}
-      </NText>
+      </div>
     )
   }
-  lines.push(<NText v-html='}'></NText>)
+  lines.push(<Text>{'}'}</Text>)
   return lines
 }
 

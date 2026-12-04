@@ -15,6 +15,4 @@
  * limitations under the License.
  */
 
-export type { TableColumns } from 'naive-ui/es/data-table/src/interface'
 export type { SelectOption } from 'naive-ui'
-export type { DataSourceDetail } from '@/service/data-source/types'

@@ -17,28 +17,50 @@
 
 import { h } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NPopover, NButton, NSpace } from 'naive-ui'
+import { Button, Popconfirm, Popover, Space, Tooltip } from 'ant-design-vue'
+import { DeleteOutlined, EditOutlined } from '@ant-design/icons-vue'
 import JsonHighlight from '../components/json-highlight'
-import { getTableColumn } from '@/common/table'
-
-import { useTableOperation } from '@/hooks'
-import { EditOutlined } from '@vicons/antd'
+import { useSettingStore } from '@/store/setting'
+import type { TableColumnsType } from 'ant-design-vue'
 
 export function useColumns(onCallback: Function) {
   const { t } = useI18n()
-  const getColumns = () => {
-    return [
-      ...getTableColumn([{ key: 'id', title: t('datasource.id') }]),
+  const settingStore = useSettingStore()
+
+  const getColumns = (): TableColumnsType => {
+    const columns: TableColumnsType = []
+
+    if (settingStore.getSequenceColumn) {
+      columns.push({
+        title: '#',
+        key: 'index',
+        width: 50,
+        customRender: ({ index }) => index + 1
+      })
+    }
+
+    if (settingStore.getDataUniqueValue) {
+      columns.push({
+        title: t('datasource.id'),
+        dataIndex: 'id',
+        key: 'id'
+      })
+    }
+
+    columns.push(
       {
         title: t('datasource.datasource_name'),
+        dataIndex: 'datasourceName',
         key: 'datasourceName'
       },
       {
         title: t('datasource.datasource_user_name'),
+        dataIndex: 'createUserName',
         key: 'createUserName'
       },
       {
         title: t('datasource.datasource_type'),
+        dataIndex: 'pluginName',
         key: 'pluginName',
         width: 180
       },
@@ -46,60 +68,94 @@ export function useColumns(onCallback: Function) {
         title: t('datasource.datasource_parameter'),
         key: 'parameter',
         width: 180,
-        render: (row: any) => {
-          return row.datasourceConfig
+        customRender: ({ record }) =>
+          record.datasourceConfig
             ? h(
-                NPopover,
+                Popover,
                 { trigger: 'click' },
                 {
-                  trigger: () =>
-                    h(NButton, { text: true }, {
-                      default: () => t('datasource.click_to_view')
-                    }),
                   default: () =>
+                    h(
+                      Button,
+                      { type: 'link' },
+                      { default: () => t('datasource.click_to_view') }
+                    ),
+                  content: () =>
                     h(JsonHighlight, {
-                      params: JSON.stringify(
-                        row.datasourceConfig
-                      ) as string
+                      params: JSON.stringify(record.datasourceConfig)
                     })
                 }
               )
             : '--'
-        }
       },
       {
         title: t('datasource.description'),
         key: 'description',
-        render: (row: any) => row.description || '-'
+        customRender: ({ record }) => record.description || '-'
       },
       {
         title: t('datasource.create_time'),
-        key: 'createTime',
+        dataIndex: 'createTime',
+        key: 'createTime'
       },
       {
         title: t('datasource.update_time'),
-        key: 'updateTime',
+        dataIndex: 'updateTime',
+        key: 'updateTime'
       },
-      useTableOperation({
+      {
         title: t('datasource.operation'),
         key: 'operation',
-        buttons: [
-          {
-            text: t('datasource.edit'),
-            icon: h(EditOutlined),
-            onClick: (rowData) => void onCallback(rowData.id, 'edit')
-          },
-          {
-            isDelete: true,
-            text: t('datasource.delete'),
-            onPositiveClick: (rowData) => void onCallback(rowData.id, 'delete'),
-            negativeText: t('datasource.cancel'),
-            positiveText: t('datasource.confirm'),
-            popTips: t('datasource.delete_confirm')
-          }
-        ]
-      })
-    ]
+        fixed: 'right',
+        width: 100,
+        customRender: ({ record }) =>
+          h(Space, null, {
+            default: () => [
+              h(
+                Tooltip,
+                { title: t('datasource.edit') },
+                {
+                  default: () =>
+                    h(Button, {
+                      type: 'primary',
+                      shape: 'circle',
+                      size: 'small',
+                      icon: h(EditOutlined),
+                      onClick: () => onCallback(record.id, 'edit')
+                    })
+                }
+              ),
+              h(
+                Popconfirm,
+                {
+                  title: t('datasource.delete_confirm'),
+                  okText: t('datasource.confirm'),
+                  cancelText: t('datasource.cancel'),
+                  onConfirm: () => onCallback(record.id, 'delete')
+                },
+                {
+                  default: () =>
+                    h(
+                      Tooltip,
+                      { title: t('datasource.delete') },
+                      {
+                        default: () =>
+                          h(Button, {
+                            danger: true,
+                            shape: 'circle',
+                            size: 'small',
+                            icon: h(DeleteOutlined)
+                          })
+                      }
+                    )
+                }
+              )
+            ]
+          })
+      }
+    )
+
+    return columns
   }
 
   return {

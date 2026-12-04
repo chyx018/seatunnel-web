@@ -17,16 +17,20 @@
 import { onMounted, reactive, watch } from 'vue'
 import { getDatasourceType } from '@/service/data-source'
 import { useI18n } from 'vue-i18n'
-import type { SelectOption } from 'naive-ui'
 import type { ResponseBasic } from '@/service/types'
 import type { DatasourceTypeList } from '@/service/data-source/types'
+
+export type SourceOption = {
+  label: string
+  value: string
+}
 
 type Key = '1' | '2' | '3' | '4' | '5'
 type IType = {
   type: string
   label: string
   key: string
-  children: SelectOption[]
+  children: SourceOption[]
 }
 
 export const useSource = (showVirtualDataSource = false) => {

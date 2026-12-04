@@ -16,30 +16,20 @@
  */
 
 import { defineComponent, onMounted, ref, toRefs, watch } from 'vue'
-import {
-  NButton,
-  NInput,
-  NIcon,
-  NDataTable,
-  NPagination,
-  NSpace,
-  NCard
-} from 'naive-ui'
-import { SearchOutlined, ReloadOutlined } from '@vicons/antd'
+import { Button, Card, Input, Space, Table } from 'ant-design-vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useColumns } from './use-columns'
 import { useTable } from './use-table'
-import styles from '../index.module.scss'
 import SourceModal from '../components/source-modal'
 import type { Ref } from 'vue'
-import type { TableColumns } from 'naive-ui/es/data-table/src/interface'
+import type { TableColumnsType } from 'ant-design-vue'
 
 const DatasourceList = defineComponent({
   setup: function() {
     const { t } = useI18n()
     const showSourceModal = ref(false)
-    const columns: Ref<TableColumns> = ref([])
+    const columns: Ref<TableColumnsType> = ref([])
     const router = useRouter()
     const route = useRoute()
     const { data, changePage, changePageSize, deleteRecord, updateList } =
@@ -119,54 +109,50 @@ const DatasourceList = defineComponent({
     } = this
 
     return (
-      <NSpace vertical>
-        <NCard title={t('datasource.datasource')}>
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card title={t('datasource.datasource')}>
           {{
-            'header-extra': () => (
-              <NSpace>
-                <NInput
-                  v-model={[this.searchVal, 'value']}
+            extra: () => (
+              <Space>
+                <Input
+                  value={this.searchVal}
+                  onUpdate:value={(value: string) => (this.searchVal = value)}
                   placeholder={t('datasource.search_input_tips')}
                   style={{ width: '200px' }}
                 />
-                <NButton onClick={this.handleSearch} type='primary'>
+                <Button onClick={this.handleSearch}>
                   {this.t('datasource.search')}
-                </NButton>
-                <NButton
-                  onClick={onCreate}
-                  type='success'
-                >
+                </Button>
+                <Button onClick={onCreate} type='primary'>
                   {t('datasource.create')}
-                </NButton>
-              </NSpace>
+                </Button>
+              </Space>
             )
           }}
-        </NCard>
-        <NCard>
-          <NDataTable
-            row-class-name='data-source-items'
+        </Card>
+        <Card>
+          <Table
+            rowKey='id'
             columns={columns}
-            data={list}
-            striped
+            dataSource={list}
+            pagination={{
+              current: page,
+              pageSize: pageSize,
+              total: itemCount,
+              showSizeChanger: true,
+              showQuickJumper: true,
+              pageSizeOptions: ['10', '30', '50'],
+              onChange: (current: number, size: number) =>
+                size !== pageSize ? changePageSize(size) : changePage(current)
+            }}
           />
-          <NPagination
-            page={page}
-            page-size={pageSize}
-            item-count={itemCount}
-            show-quick-jumper
-            show-size-picker
-            page-sizes={[10, 30, 50]}
-            class={styles['pagination']}
-            on-update:page={changePage}
-            on-update:page-size={changePageSize}
-          />
-        </NCard>
+        </Card>
         <SourceModal
           show={showSourceModal}
           onChange={handleSelectSourceType}
           onCancel={closeSourceModal}
         />
-      </NSpace>
+      </Space>
     )
   }
 })

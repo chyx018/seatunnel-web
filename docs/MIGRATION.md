@@ -177,6 +177,9 @@ java -jar seatunnel-server/seatunnel-app/target/seatunnel-app-*.jar \
 curl -s localhost:8801/seatunnel/api/v1/engine/type
 ```
 
+> SQL 层（Mapper 语句改写、分页参数顺序、DDL 类型转换、注解式 Mapper 核查）的逐条对照见
+> [`docs/PG-SQL-CHANGES.md`](./PG-SQL-CHANGES.md)。
+
 ## 已知约束
 
 1. **MySQL 不可用**：本机 3306 的 MySQL 在容器里，`root/123456` 被拒（`Access denied for user 'root'@'172.18.0.1'`）。

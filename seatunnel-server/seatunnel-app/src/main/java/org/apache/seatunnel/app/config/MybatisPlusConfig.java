@@ -20,7 +20,6 @@ package org.apache.seatunnel.app.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 
@@ -30,7 +29,10 @@ public class MybatisPlusConfig {
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
+        // PG 迁移：原先写死 DbType.MYSQL，IPage 分页会被翻译成 MySQL 的 `limit a, b`，
+        // 在 PostgreSQL 上直接语法报错。不指定 dbType 时，MP 会按连接的 JDBC URL 自动识别，
+        // 元数据库切换成 PG 也能生成 `limit ? offset ?`。
+        interceptor.addInnerInterceptor(new PaginationInnerInterceptor());
         return interceptor;
     }
 }

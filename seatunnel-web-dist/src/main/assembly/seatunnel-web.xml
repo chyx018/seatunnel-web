@@ -52,6 +52,10 @@
             <outputDirectory>bin</outputDirectory>
         </fileSet>
         <fileSet>
+            <directory>src/main/connectors</directory>
+            <outputDirectory>connectors</outputDirectory>
+        </fileSet>
+        <fileSet>
             <directory>../seatunnel-ui/dist</directory>
             <includes>
                 <include>**/*.*</include>

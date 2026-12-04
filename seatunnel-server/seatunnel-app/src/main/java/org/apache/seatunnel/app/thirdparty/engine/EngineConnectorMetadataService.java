@@ -35,8 +35,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.File;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -75,8 +78,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p><b>已知精度损失</b>（REST 载荷本身就比内存里的 OptionRule 少信息）：
  *
  * <ul>
- *   <li>{@code optionValues} 已还原成 {@code SingleChoiceOption}，枚举/单选会渲染成下拉框；
- *       没有 {@code optionValues} 的匿名内部类仍退化为普通文本输入；
+ *   <li>{@code optionValues} 存在时直接还原成 {@code SingleChoiceOption}；当前引擎构建不返回
+ *       该字段时，会从 classpath（或 {@code ${ST_WEB_BASEDIR_PATH}/connectors}）里的连接器类
+ *       反射枚举常量，仍然渲染成下拉框；两者都拿不到的匿名内部类退化为普通文本输入；
  *   <li>{@code valueConstraints}（3.1 新增的表达式约束）没有对应模型，直接忽略，
  *       非法值要靠引擎提交时报错兜底。
  * </ul>
@@ -121,6 +125,11 @@ public class EngineConnectorMetadataService {
     private volatile long loadedAt;
 
     private volatile long lastFailAt;
+
+    /** 枚举常量缓存：引擎不返回 optionValues 时，从连接器类反射出来。 */
+    private static final Map<String, List<String>> ENUM_VALUES = new ConcurrentHashMap<>();
+
+    private volatile ClassLoader connectorClassLoader;
 
     public EngineConnectorMetadataService() {
         this.baseUrl = SeaTunnelEngineProxy.getInstance().getBaseUrl();
@@ -592,6 +601,10 @@ public class EngineConnectorMetadataService {
         for (JsonNode value : iterable(node.get("optionValues"))) {
             optionValues.add(value.asText());
         }
+        if (optionValues.isEmpty() && !"java.lang.Boolean".equals(typeName)) {
+            // 当前引擎构建不返回 optionValues；从连接器 jar 反射枚举常量兜底。
+            optionValues = resolveEnumValues(typeName);
+        }
 
         Option option;
         if (!optionValues.isEmpty()
@@ -696,6 +709,89 @@ public class EngineConnectorMetadataService {
             option = option.withFallbackKeys(fallbackKeys.toArray(new String[0]));
         }
         return option;
+    }
+
+    /**
+     * 引擎的 option type 形如 org.apache.seatunnel.connectors...StartMode。
+     * 连接器 jar 在 classpath 上时，直接反射枚举常量；加载失败则保持原来的文本输入。
+     */
+    private List<String> resolveEnumValues(String typeName) {
+        if (typeName == null
+                || !typeName.contains(".")
+                || typeName.startsWith("java.")
+                || typeName.startsWith("javax.")
+                || typeName.startsWith("jakarta.")) {
+            return Collections.emptyList();
+        }
+        return ENUM_VALUES.computeIfAbsent(typeName, this::loadEnumValues);
+    }
+
+    private List<String> loadEnumValues(String typeName) {
+        try {
+            Class<?> clazz = Class.forName(typeName, false, connectorClassLoader());
+            if (!clazz.isEnum()) {
+                return Collections.emptyList();
+            }
+            Object[] constants = clazz.getEnumConstants();
+            if (constants == null || constants.length == 0) {
+                return Collections.emptyList();
+            }
+            List<String> values = new ArrayList<>(constants.length);
+            for (Object constant : constants) {
+                values.add(((Enum<?>) constant).name());
+            }
+            log.debug("从连接器类 {} 解析到 {} 个枚举值", typeName, values.size());
+            return values;
+        } catch (Throwable t) {
+            log.debug("无法从连接器类 {} 解析枚举值: {}", typeName, t.toString());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * 优先用应用 classpath；如果部署时把引擎连接器 jar 放到
+     * {@code ${ST_WEB_BASEDIR_PATH}/connectors}，也会一并加载。
+     */
+    private ClassLoader connectorClassLoader() {
+        ClassLoader loader = connectorClassLoader;
+        if (loader != null) {
+            return loader;
+        }
+        synchronized (this) {
+            if (connectorClassLoader == null) {
+                connectorClassLoader = buildConnectorClassLoader();
+            }
+            return connectorClassLoader;
+        }
+    }
+
+    private ClassLoader buildConnectorClassLoader() {
+        ClassLoader parent = EngineConnectorMetadataService.class.getClassLoader();
+        String base = System.getenv("ST_WEB_BASEDIR_PATH");
+        if (base == null || base.isEmpty()) {
+            base = System.getenv("SEATUNNEL_HOME");
+        }
+        if (base == null || base.isEmpty()) {
+            log.debug("未设置 ST_WEB_BASEDIR_PATH / SEATUNNEL_HOME，连接器枚举只从应用 classpath 加载");
+            return parent;
+        }
+        File[] jars =
+                new File(base, "connectors")
+                        .listFiles((dir, name) -> name.toLowerCase().endsWith(".jar"));
+        log.debug("连接器枚举 ClassLoader 基目录: {}, jars: {}", base, jars == null ? 0 : jars.length);
+        if (jars == null || jars.length == 0) {
+            return parent;
+        }
+        URL[] urls = new URL[jars.length];
+        try {
+            for (int i = 0; i < jars.length; i++) {
+                urls[i] = jars[i].toURI().toURL();
+            }
+            return new URLClassLoader(urls, parent);
+        } catch (Exception e) {
+            log.warn("加载 {} 下的连接器 jar 失败: {}", base, e.toString());
+            return parent;
+        }
     }
 
     private static Iterable<JsonNode> iterable(JsonNode node) {

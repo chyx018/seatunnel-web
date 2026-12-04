@@ -294,6 +294,16 @@ public class SeaTunnelOptionRuleWrapper {
 
     private static AbstractFormOption wrapperToFormOption(
             @NonNull String connectorName, @NonNull Option<?> option, @NonNull FormLocale locale) {
+        // SingleChoiceOption 的类型引用通常是 String，必须在 String 分支之前判断
+        if (SingleChoiceOption.class.isAssignableFrom(option.getClass())) {
+            List<?> optionValues = ((SingleChoiceOption<?>) option).getOptionValues();
+            List<ImmutablePair> staticSelectOptions =
+                    optionValues.stream()
+                            .map(o -> new ImmutablePair(o.toString(), o.toString()))
+                            .collect(Collectors.toList());
+            return selectInput(connectorName, option, staticSelectOptions, locale);
+        }
+
         if (Boolean.class.equals(option.typeReference().getType())) {
             return selectInput(
                     connectorName,
@@ -329,15 +339,6 @@ public class SeaTunnelOptionRuleWrapper {
                         .startsWith("org.apache.seatunnel.api.configuration.Options")) {
 
             return textareaInput(connectorName, option, locale);
-        }
-
-        if (SingleChoiceOption.class.isAssignableFrom(option.getClass())) {
-            List<?> optionValues = ((SingleChoiceOption<?>) option).getOptionValues();
-            List<ImmutablePair> staticSelectOptions =
-                    optionValues.stream()
-                            .map(o -> new ImmutablePair(o.toString(), o.toString()))
-                            .collect(Collectors.toList());
-            return selectInput(connectorName, option, staticSelectOptions, locale);
         }
 
         if (((Class) option.typeReference().getType()).isEnum()) {

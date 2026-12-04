@@ -74,7 +74,7 @@
                 and "username" = #{user.username,jdbcType=VARCHAR}
             </if>
         </where>
-        limit #{start,jdbcType=INTEGER}, #{offset,jdbcType=INTEGER}
+        limit #{offset,jdbcType=INTEGER} offset #{start,jdbcType=INTEGER}
     </select>
     <select id="selectByName" resultType="org.apache.seatunnel.app.dal.entity.User">
         select

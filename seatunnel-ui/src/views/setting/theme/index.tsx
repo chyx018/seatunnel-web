@@ -15,14 +15,10 @@
  * limitations under the License.
  */
 
-import { defineComponent, computed, ref, watch } from 'vue'
-import { NDropdown, NIcon, NButton, NSelect } from 'naive-ui'
-import { DownOutlined } from '@vicons/antd'
-import { useTheme } from './use-theme'
-import styles from './index.module.scss'
+import { defineComponent, computed } from 'vue'
+import { Select } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useThemeStore } from '@/store/theme'
-import { find } from 'lodash'
 import type { ITheme } from '@/store/theme/types'
 
 const Theme = defineComponent({
@@ -50,10 +46,11 @@ const Theme = defineComponent({
   },
   render() {
     return (
-      <NSelect
+      <Select
+        style={{ width: '100%' }}
         options={this.themeOpts}
-        v-model={[this.themeLabel, 'value']}
-        onUpdateValue={(v) => {
+        value={this.themeLabel}
+        onUpdate:value={(v: ITheme) => {
           this.onSelectTheme(v)
         }}
       />

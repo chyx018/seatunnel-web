@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, reactive } from 'vue'
-import { NSpace, NCard, NButton, NIcon, NTooltip } from 'naive-ui'
+import { Button, Card, Space, Tooltip } from 'ant-design-vue'
 import {
   CopyOutlined,
   CloseCircleOutlined,
@@ -26,7 +26,7 @@ import {
   FormatPainterOutlined,
   FullscreenExitOutlined,
   SettingOutlined
-} from '@vicons/antd'
+} from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useTextCopy } from '@/hooks'
 import { useRoute, useRouter } from 'vue-router'
@@ -79,150 +79,89 @@ const DagToolbar = defineComponent({
 
     return () => (
       <>
-        <NCard>
-          <NSpace justify='space-between'>
-            <NSpace align='center'>
+        <Card>
+          <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+            <Space align='center'>
               <span>{dagStore.getDagInfo.name}</span>
-              <NTooltip trigger='hover'>
-                {{
-                  trigger: () => (
-                    <NButton
-                      quaternary
-                      circle
-                      onClick={() => {
-                        copy(dagStore.getDagInfo.name)
-                      }}
-                    >
-                      <NIcon>
-                        <CopyOutlined />
-                      </NIcon>
-                    </NButton>
-                  ),
-                  default: () => t('project.synchronization_definition.copy')
-                }}
-              </NTooltip>
-            </NSpace>
-            <NSpace>
-              <NTooltip trigger='hover'>
-                {{
-                  trigger: () => (
-                    <NButton
-                      strong
-                      secondary
-                      circle
-                      type='info'
-                      onClick={() => void (state.showSettingModal = true)}
-                    >
-                      <NIcon>
-                        <SettingOutlined />
-                      </NIcon>
-                    </NButton>
-                  ),
-                  default: () => t('project.synchronization_definition.setting')
-                }}
-              </NTooltip>
-              <NTooltip trigger='hover'>
-                {{
-                  trigger: () => (
-                    <NButton
-                      strong
-                      secondary
-                      circle
-                      type='error'
-                      onClick={onDelete}
-                    >
-                      <NIcon>
-                        <DeleteRowOutlined />
-                      </NIcon>
-                    </NButton>
-                  ),
-                  default: () => t('project.synchronization_definition.delete')
-                }}
-              </NTooltip>
-              <NTooltip trigger='hover'>
-                {{
-                  trigger: () => (
-                    <NButton
-                      strong
-                      secondary
-                      circle
-                      type='info'
-                      onClick={toggle}
-                    >
-                      <NIcon>
-                        {isFullscreen.value ? (
-                          <FullscreenExitOutlined />
-                        ) : (
-                          <FullscreenOutlined />
-                        )}
-                      </NIcon>
-                    </NButton>
-                  ),
-                  default: () =>
-                    isFullscreen.value
-                      ? t(
-                          'project.synchronization_definition.close_full_screen'
-                        )
-                      : t('project.synchronization_definition.open_full_screen')
-                }}
-              </NTooltip>
-              <NTooltip trigger='hover'>
-                {{
-                  trigger: () => (
-                    <NButton
-                      strong
-                      secondary
-                      circle
-                      type='info'
-                      onClick={() => void (state.showLayoutModal = true)}
-                    >
-                      <NIcon>
-                        <FormatPainterOutlined />
-                      </NIcon>
-                    </NButton>
-                  ),
-                  default: () => t('project.synchronization_definition.format')
-                }}
-              </NTooltip>
-              <NTooltip trigger='hover'>
-                {{
-                  trigger: () => (
-                    <NButton
-                      strong
-                      secondary
-                      circle
-                      type='success'
-                      onClick={onSave}
-                    >
-                      <NIcon>
-                        <SaveOutlined />
-                      </NIcon>
-                    </NButton>
-                  ),
-                  default: () => t('project.synchronization_definition.save')
-                }}
-              </NTooltip>
-              <NTooltip trigger='hover'>
-                {{
-                  trigger: () => (
-                    <NButton
-                      strong
-                      secondary
-                      circle
-                      type='error'
-                      onClick={onClose}
-                    >
-                      <NIcon>
-                        <CloseCircleOutlined />
-                      </NIcon>
-                    </NButton>
-                  ),
-                  default: () => t('project.synchronization_definition.close')
-                }}
-              </NTooltip>
-            </NSpace>
-          </NSpace>
-        </NCard>
+              <Tooltip title={t('project.synchronization_definition.copy')}>
+                <Button
+                  type='text'
+                  shape='circle'
+                  icon={<CopyOutlined />}
+                  onClick={() => {
+                    copy(dagStore.getDagInfo.name)
+                  }}
+                />
+              </Tooltip>
+            </Space>
+            <Space>
+              <Tooltip title={t('project.synchronization_definition.setting')}>
+                <Button
+                  type='primary'
+                  ghost
+                  shape='circle'
+                  icon={<SettingOutlined />}
+                  onClick={() => void (state.showSettingModal = true)}
+                />
+              </Tooltip>
+              <Tooltip title={t('project.synchronization_definition.delete')}>
+                <Button
+                  danger
+                  ghost
+                  shape='circle'
+                  icon={<DeleteRowOutlined />}
+                  onClick={onDelete}
+                />
+              </Tooltip>
+              <Tooltip
+                title={
+                  isFullscreen.value
+                    ? t('project.synchronization_definition.close_full_screen')
+                    : t('project.synchronization_definition.open_full_screen')
+                }
+              >
+                <Button
+                  type='primary'
+                  ghost
+                  shape='circle'
+                  icon={
+                    isFullscreen.value ? (
+                      <FullscreenExitOutlined />
+                    ) : (
+                      <FullscreenOutlined />
+                    )
+                  }
+                  onClick={toggle}
+                />
+              </Tooltip>
+              <Tooltip title={t('project.synchronization_definition.format')}>
+                <Button
+                  type='primary'
+                  ghost
+                  shape='circle'
+                  icon={<FormatPainterOutlined />}
+                  onClick={() => void (state.showLayoutModal = true)}
+                />
+              </Tooltip>
+              <Tooltip title={t('project.synchronization_definition.save')}>
+                <Button
+                  type='primary'
+                  shape='circle'
+                  icon={<SaveOutlined />}
+                  onClick={onSave}
+                />
+              </Tooltip>
+              <Tooltip title={t('project.synchronization_definition.close')}>
+                <Button
+                  danger
+                  shape='circle'
+                  icon={<CloseCircleOutlined />}
+                  onClick={onClose}
+                />
+              </Tooltip>
+            </Space>
+          </Space>
+        </Card>
         <LayoutModal
           showModalRef={state.showLayoutModal}
           onCancelModal={() => void (state.showLayoutModal = false)}

@@ -16,11 +16,7 @@
  */
 
 import { defineComponent, onMounted, toRefs, watch } from 'vue'
-import {
-  NSpace,
-  NCard,
-  NDataTable
-} from 'naive-ui'
+import { Card, Space, Table } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useRunningInstance } from './use-running-instance'
 
@@ -46,17 +42,17 @@ const RunningInstance = defineComponent({
   },
   render() {
     return (
-      <NSpace vertical>
-        <NCard>
-          <NSpace vertical>
-            <NDataTable
-              loading={this.loadingRef}
-              columns={this.columns}
-              data={this.tableData}
-            />
-          </NSpace>
-        </NCard>
-      </NSpace>
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card>
+          <Table
+            rowKey={(_record: any, index: number) => String(index)}
+            loading={this.loadingRef}
+            columns={this.columns}
+            dataSource={this.tableData}
+            pagination={false}
+          />
+        </Card>
+      </Space>
     )
   }
 })

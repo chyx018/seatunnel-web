@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, PropType } from 'vue'
-import { NCard, NGrid, NGi, NSpace } from 'naive-ui'
+import { Card, Col, Row, Space } from 'ant-design-vue'
 
 const StepThreeParams = defineComponent({
   name: 'StepThreeParams',
@@ -32,18 +32,18 @@ const StepThreeParams = defineComponent({
   },
   setup(props) {
     return () => (
-      <NCard>
-        <NGrid cols={props.cols}>
+      <Card>
+        <Row>
           {props.params.map((item) => (
-            <NGi>
-              <NSpace>
+            <Col span={Math.floor(24 / props.cols)}>
+              <Space>
                 <span>{item.label}:</span>
                 <span>{item.value}</span>
-              </NSpace>
-            </NGi>
+              </Space>
+            </Col>
           ))}
-        </NGrid>
-      </NCard>
+        </Row>
+      </Card>
     )
   }
 })

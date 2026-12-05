@@ -16,23 +16,12 @@
  */
 
 import { defineComponent } from 'vue'
-import {
-  NButton,
-  NInput,
-  NSelect,
-  NIcon,
-  NSpace,
-  NDataTable,
-  NPagination,
-  NCard,
-  SelectOption,
-  SelectGroupOption
-} from 'naive-ui'
+import { Button, Card, Input, Select, Space, Table } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useTable } from './use-table'
 import { useColumns } from './use-columns'
-import { useSource } from '@/views/datasource/list/use-source'
+import { useSource } from '@/views/datasource/components/use-source'
 import styles from '../index.module.scss'
 
 const VirtualTablesList = defineComponent({
@@ -58,61 +47,69 @@ const VirtualTablesList = defineComponent({
     } = useTable()
 
     return () => (
-      <NSpace vertical>
-        <NCard title={t('virtual_tables.virtual_tables')}>
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card title={t('virtual_tables.virtual_tables')}>
           {{
-            'header-extra': () => <NSpace>
-              <NSelect
-                v-model:value={state.params.pluginName}
-                clearable
-                placeholder={t('virtual_tables.source_type_tips')}
-                options={
-                 sourceState.types as Array<SelectGroupOption | SelectOption>
-                }
-                class={styles['type-width']}
-              />
-              <NInput
-                v-model:value={state.params.datasourceName}
-                clearable
-                placeholder={t('virtual_tables.source_name_tips')}
-              />
-              <NButton type='primary' onClick={onSearch}>
-                {t('virtual_tables.search')}
-              </NButton>
-              <NButton
-                onClick={() => {
-                  router.push({ name: 'virtual-tables-create' })
-                }}
-                type='success'
-              >
-                {t('virtual_tables.create')}
-              </NButton>
-            </NSpace>
+            extra: () => (
+              <Space>
+                <Select
+                  allowClear
+                  value={state.params.pluginName}
+                  onUpdate:value={(value: string) =>
+                    (state.params.pluginName = value)
+                  }
+                  placeholder={t('virtual_tables.source_type_tips')}
+                  options={sourceState.types.map((group: any) => ({
+                    label: group.label,
+                    options: group.children
+                  }))}
+                  class={styles['type-width']}
+                />
+                <Input
+                  allowClear
+                  value={state.params.datasourceName}
+                  onUpdate:value={(value: string) =>
+                    (state.params.datasourceName = value)
+                  }
+                  placeholder={t('virtual_tables.source_name_tips')}
+                />
+                <Button type='primary' onClick={onSearch}>
+                  {t('virtual_tables.search')}
+                </Button>
+                <Button
+                  onClick={() => {
+                    router.push({ name: 'virtual-tables-create' })
+                  }}
+                  type='primary'
+                  ghost
+                >
+                  {t('virtual_tables.create')}
+                </Button>
+              </Space>
+            )
           }}
-        </NCard>
-        <NCard>
-          <NSpace vertical>
-            <NDataTable
-              columns={columns.value}
-              data={state.list}
-              loading={state.loading}
-              striped
-            />
-            <NSpace justify='center'>
-              <NPagination
-                v-model:page={state.page}
-                v-model:page-size={state.pageSize}
-                item-count={state.itemCount}
-                show-size-picker
-                page-sizes={[10, 30, 50]}
-                show-quick-jumper
-                on-update:page={onPageChange}
-                on-update:page-size={onPageSizeChange}
-              />
-            </NSpace>
-          </NSpace>
-        </NCard>
-      </NSpace>
+        </Card>
+        <Card>
+          <Table
+            rowKey='tableId'
+            columns={columns.value}
+            dataSource={state.list}
+            loading={state.loading}
+            pagination={{
+              current: state.page,
+              pageSize: state.pageSize,
+              total: state.itemCount,
+              showSizeChanger: true,
+              showQuickJumper: true,
+              pageSizeOptions: ['10', '30', '50'],
+              onChange: (current: number, size: number) =>
+                size !== state.pageSize
+                  ? onPageSizeChange(size)
+                  : onPageChange(current)
+            }}
+          />
+        </Card>
+      </Space>
     )
   }
 })

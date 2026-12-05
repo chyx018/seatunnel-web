@@ -18,7 +18,7 @@
 import { useI18n } from 'vue-i18n'
 import { h, reactive, ref } from 'vue'
 import { useTableOperation } from '@/hooks'
-import { EditOutlined, PlayCircleOutlined } from '@vicons/antd'
+import { EditOutlined, PlayCircleOutlined } from '@ant-design/icons-vue'
 import {
   querySyncTaskDefinitionPaging,
   deleteSyncTaskDefinition,
@@ -29,14 +29,15 @@ import type { Router } from 'vue-router'
 import type { JobType } from './dag/types'
 import { COLUMN_WIDTH_CONFIG } from '@/common/column-width-config'
 import { useTableLink } from '@/hooks'
-import { useMessage } from 'naive-ui'
+import { message } from 'ant-design-vue'
+import type { TableColumnsType } from 'ant-design-vue'
 
 export function useTable() {
   const { t } = useI18n()
   const router: Router = useRouter()
   const route = useRoute()
   const variables = reactive({
-    columns: [],
+    columns: [] as TableColumnsType,
     tableData: [],
     page: ref(1),
     pageSize: ref(10),
@@ -53,8 +54,6 @@ export function useTable() {
     DATA_INTEGRATION: 'data_integration'
   } as { [key in JobType]: string }
 
-  const message = useMessage()
-
   const loadingStates = ref(new Map())
 
   const createColumns = (variables: any) => {
@@ -63,32 +62,39 @@ export function useTable() {
         title: t(
           'project.synchronization_definition.synchronization_task_name'
         ),
+        dataIndex: 'name',
         key: 'name'
       },
       {
         title: t('project.synchronization_definition.business_model'),
+        dataIndex: 'jobKey',
         key: 'jobKey',
-        render: (row: { jobType: JobType }) =>
-          t(`project.synchronization_definition.${JOB_TYPE[row.jobType]}`)
+        customRender: ({ record }: { record: { jobType: JobType } }) =>
+          t(`project.synchronization_definition.${JOB_TYPE[record.jobType]}`)
       },
       {
         title: t('project.synchronization_definition.task_describe'),
+        dataIndex: 'description',
         key: 'description'
       },
       {
         title: t('project.synchronization_definition.create_user'),
+        dataIndex: 'createUserName',
         key: 'createUserName'
       },
       {
         title: t('project.synchronization_definition.create_time'),
+        dataIndex: 'createTime',
         key: 'createTime'
       },
       {
         title: t('project.synchronization_definition.update_user'),
+        dataIndex: 'updateUserName',
         key: 'updateUserName'
       },
       {
         title: t('project.synchronization_definition.update_time'),
+        dataIndex: 'updateTime',
         key: 'updateTime'
       },
       useTableOperation(

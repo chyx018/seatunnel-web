@@ -17,24 +17,23 @@
 
 import { h, ref } from 'vue'
 import {
-  NFormItem,
-  NInput,
-  NSpace,
-  NButton,
-  NIcon,
-  NDropdown,
-  NPopconfirm,
-  NTooltip,
-  NEllipsis,
-  useDialog
-} from 'naive-ui'
+  Button,
+  Dropdown,
+  Input,
+  Menu,
+  Modal,
+  Popconfirm,
+  Space,
+  Tooltip,
+  Typography
+} from 'ant-design-vue'
 import {
   EditOutlined,
   SwapOutlined,
   DeleteOutlined,
   ColumnHeightOutlined,
   CopyOutlined
-} from '@vicons/antd'
+} from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import {
   COLUMN_WIDTH_CONFIG,
@@ -42,19 +41,21 @@ import {
 } from '@/common/column-width-config'
 import { cloneDeep, remove, max } from 'lodash'
 import SplitModal from './split-modal'
-import type { TableColumns, ModelRecord } from './types'
-import { TableColumn } from 'naive-ui/es/data-table/src/interface'
+import type { TableColumns, TableColumn, ModelRecord } from './types'
 
 export const useModelColumns = () => {
   const { t } = useI18n()
-  const dialog = useDialog()
   const splitModalRef = ref()
+
   const handleSplit = (rowData: ModelRecord, outputData: ModelRecord[]) => {
-    dialog.create({
+    Modal.confirm({
       title: t('project.synchronization_definition.split_field'),
-      content: () => h(SplitModal, { rowData, outputData, ref: splitModalRef }),
-      onPositiveClick: () => {
-        const { outputFields, separator, original_field } = splitModalRef.value.getFields()
+      content: () => h(SplitModal as any, { rowData, outputData, ref: splitModalRef }),
+      okText: t('project.synchronization_definition.confirm'),
+      cancelText: t('project.synchronization_definition.cancel'),
+      onOk: () => {
+        const { outputFields, separator, original_field } =
+          splitModalRef.value.getFields()
 
         outputFields.forEach((field: string) => {
           outputData.push({
@@ -75,11 +76,10 @@ export const useModelColumns = () => {
             outputData[sourceGroup.indexOf(s)].splitDisabled = true
           }
         })
-      },
-      positiveText: t('project.synchronization_definition.confirm'),
-      negativeText: t('project.synchronization_definition.cancel')
+      }
     })
   }
+
   const createColumns = ({
     nodeType,
     columnSelectable,
@@ -91,32 +91,80 @@ export const useModelColumns = () => {
     transformType: string
     outputTableData: ModelRecord[]
   }) => {
+    const renderNameEditor = (row: any, index: number) =>
+      h('div', null, [
+        h(Input as any, {
+          value: outputTableData[index].name,
+          status: !row.name ? 'error' : undefined,
+          'onUpdate:value': (value: string) => {
+            outputTableData[index].name = value
+          },
+          onBlur: () => {
+            outputTableData[index].isEdit = false
+          }
+        }),
+        !row.name &&
+          h(
+            'div',
+            { style: { color: '#ff4d4f', fontSize: '12px' } },
+            t('project.synchronization_definition.name_tips')
+          )
+      ])
+
+    const renderNameWithEdit = (row: any, index: number) =>
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            flexWrap: 'nowrap',
+            alignItems: 'center'
+          }
+        },
+        [
+          h(
+            Typography.Text as any,
+            { ellipsis: { tooltip: true } },
+            () => row.name
+          ),
+          h(Button as any, {
+            type: 'text',
+            shape: 'circle',
+            size: 'small',
+            icon: h(EditOutlined),
+            onClick: () => {
+              outputTableData[index].isEdit = true
+            }
+          })
+        ]
+      )
+
     const basicColumns = [
       {
         title: '#',
         key: 'index',
-        render: (row: any, index: number) => index + 1,
+        customRender: ({ index }: any) => index + 1,
         ...COLUMN_WIDTH_CONFIG['index']
       },
       {
         title: t('project.synchronization_definition.field_name'),
         key: 'name',
+        dataIndex: 'name',
         ...COLUMN_WIDTH_CONFIG['name']
       },
       {
         title: t('project.synchronization_definition.field_type'),
         key: 'type',
+        dataIndex: 'type',
         ...COLUMN_WIDTH_CONFIG['type'],
-        ellipsis: {
-          tooltip: true
-        }
+        ellipsis: true
       },
       {
         title: t('project.synchronization_definition.non_empty'),
         key: 'nullable',
         ...COLUMN_WIDTH_CONFIG['index'],
-        render: (row: any) =>
-          row.nullable
+        customRender: ({ record }: any) =>
+          record.nullable
             ? t('project.synchronization_definition.yes')
             : t('project.synchronization_definition.no')
       },
@@ -124,36 +172,30 @@ export const useModelColumns = () => {
         title: t('project.synchronization_definition.primary_key'),
         key: 'primaryKey',
         ...COLUMN_WIDTH_CONFIG['index'],
-        render: (row: any) =>
-          row.primaryKey
+        customRender: ({ record }: any) =>
+          record.primaryKey
             ? t('project.synchronization_definition.yes')
             : t('project.synchronization_definition.no')
       },
       {
         title: t('project.synchronization_definition.field_comment'),
         key: 'comment',
+        dataIndex: 'comment',
         ...COLUMN_WIDTH_CONFIG['name'],
-        ellipsis: {
-          tooltip: true
-        }
+        ellipsis: true
       },
       {
         title: t('project.synchronization_definition.default_value'),
         key: 'defaultValue',
+        dataIndex: 'defaultValue',
         ...COLUMN_WIDTH_CONFIG['state'],
-        ellipsis: {
-          tooltip: true
-        }
+        ellipsis: true
       }
     ] as any[]
 
-    const selection = {
-      type: 'selection',
-      disabled: (row: any) => {
-        return row.unSupport
-      },
-      ...COLUMN_WIDTH_CONFIG['selection']
-    }
+    // AntD 的勾选列由 Table 的 rowSelection 提供，这里只负责去掉序号列
+    const inputColumns = () =>
+      (columnSelectable ? basicColumns.slice(1) : basicColumns) as TableColumns
 
     if (nodeType === 'transform' && transformType === 'FieldMapper') {
       const outputColumns = cloneDeep(basicColumns)
@@ -161,45 +203,10 @@ export const useModelColumns = () => {
         title: t('project.synchronization_definition.field_name'),
         key: 'name',
         ...COLUMN_WIDTH_CONFIG['name'],
-        render(row, index) {
-          return row.isEdit
-            ? h(
-                NFormItem,
-                {
-                  showLabel: false,
-                  validationStatus: !row.name ? 'error' : 'success',
-                  feedback: !row.name
-                    ? t('project.synchronization_definition.name_tips')
-                    : ''
-                },
-                () =>
-                  h(NInput, {
-                    value: outputTableData[index].name,
-                    onUpdateValue(v) {
-                      outputTableData[index].name = v
-                    },
-                    onBlur() {
-                      outputTableData[index].isEdit = false
-                    }
-                  })
-              )
-            : // @ts-ignore
-              h('div', { align: 'center', style: { display: 'flex', 'flex-wrap': 'no-wrap', 'align-items': 'center' } }, [
-                h(NEllipsis, {}, [row.name as any]),
-                h(
-                  NButton,
-                  {
-                    quaternary: true,
-                    circle: true,
-                    size: 'small',
-                    onClick() {
-                      outputTableData[index].isEdit = true
-                    }
-                  },
-                  { icon: h(NIcon, null, () => h(EditOutlined)) }
-                )
-              ])
-        }
+        customRender: ({ record, index }: any) =>
+          record.isEdit
+            ? renderNameEditor(record, index)
+            : renderNameWithEdit(record, index)
       } as TableColumn
       outputColumns.splice(
         1,
@@ -208,8 +215,8 @@ export const useModelColumns = () => {
           title: t('project.synchronization_definition.original_field'),
           key: 'original_field',
           ...COLUMN_WIDTH_CONFIG['name'],
-          render: (row: any) => {
-            return h('span', { class: row.isError && 'row-error' }, row.original_field)
+          customRender: ({ record }: any) => {
+            return h('span', { class: record.isError && 'row-error' }, record.original_field)
           }
         },
         nameColumn
@@ -218,82 +225,88 @@ export const useModelColumns = () => {
         title: t('project.synchronization_definition.operation'),
         key: 'operation',
         ...COLUMN_WIDTH_CONFIG['operation'](2),
-        render(row: any, index: number) {
-          return h(NSpace, {}, [
-            h(
-              NDropdown,
-              {
-                options: [
-                  {
-                    label: t('project.synchronization_definition.move_to_top'),
-                    disabled: index === 0,
-                    key: 'move_to_top'
-                  },
-                  {
-                    label: t(
-                      'project.synchronization_definition.move_to_bottom'
-                    ),
-                    disabled: index === outputTableData.length - 1,
-                    key: 'move_to_bottom'
-                  },
-                  {
-                    label: t('project.synchronization_definition.move_up'),
-                    disabled: index === 0,
-                    key: 'move_up'
-                  },
-                  {
-                    label: t('project.synchronization_definition.move_down'),
-                    disabled: index === outputTableData.length - 1,
-                    key: 'move_down'
-                  }
-                ],
-                onSelect(key) {
-                  if (key === 'move_to_top') {
-                    const records = outputTableData.splice(index, 1)
-                    outputTableData.unshift(records[0])
-                  } else if (key === 'move_to_bottom') {
-                    const records = outputTableData.splice(index, 1)
-                    outputTableData.push(records[0])
-                  } else if (key === 'move_up') {
-                    changeIndex(outputTableData, index, index - 1)
-                  } else if (key === 'move_down') {
-                    changeIndex(outputTableData, index, index + 1)
-                  }
-                }
-              },
+        customRender: ({ record, index }: any) => {
+          return h(Space as any, null, {
+            default: () => [
               h(
-                NButton,
-                { circle: true, size: 'small', type: 'info' },
-                h(NIcon, { style: 'transform: rotate(90deg)' }, () =>
-                  h(SwapOutlined)
-                )
-              )
-            ),
-            h(
-              NPopconfirm,
-              {
-                onPositiveClick() {
-                  outputTableData.splice(index, 1)
+                Dropdown as any,
+                {
+                  trigger: ['click'],
+                  overlay: () =>
+                    h(Menu as any, {
+                      items: [
+                        {
+                          label: t('project.synchronization_definition.move_to_top'),
+                          disabled: index === 0,
+                          key: 'move_to_top'
+                        },
+                        {
+                          label: t(
+                            'project.synchronization_definition.move_to_bottom'
+                          ),
+                          disabled: index === outputTableData.length - 1,
+                          key: 'move_to_bottom'
+                        },
+                        {
+                          label: t('project.synchronization_definition.move_up'),
+                          disabled: index === 0,
+                          key: 'move_up'
+                        },
+                        {
+                          label: t('project.synchronization_definition.move_down'),
+                          disabled: index === outputTableData.length - 1,
+                          key: 'move_down'
+                        }
+                      ],
+                      onClick: ({ key }: any) => {
+                        if (key === 'move_to_top') {
+                          const records = outputTableData.splice(index, 1)
+                          outputTableData.unshift(records[0])
+                        } else if (key === 'move_to_bottom') {
+                          const records = outputTableData.splice(index, 1)
+                          outputTableData.push(records[0])
+                        } else if (key === 'move_up') {
+                          changeIndex(outputTableData, index, index - 1)
+                        } else if (key === 'move_down') {
+                          changeIndex(outputTableData, index, index + 1)
+                        }
+                      }
+                    })
+                },
+                {
+                  default: () =>
+                    h(Button as any, {
+                      shape: 'circle',
+                      size: 'small',
+                      type: 'primary',
+                      icon: h(SwapOutlined, { style: 'transform: rotate(90deg)' })
+                    })
                 }
-              },
-              {
-                trigger: () =>
-                  h(
-                    NButton,
-                    { circle: true, size: 'small', type: 'error' },
-                    h(NIcon, {}, () => h(DeleteOutlined))
-                  ),
-                default: () =>
-                  t('project.synchronization_definition.delete_confirm')
-              }
-            )
-          ])
+              ),
+              h(
+                Popconfirm as any,
+                {
+                  title: t('project.synchronization_definition.delete_confirm'),
+                  onConfirm: () => {
+                    outputTableData.splice(index, 1)
+                  }
+                },
+                {
+                  default: () =>
+                    h(Button as any, {
+                      shape: 'circle',
+                      size: 'small',
+                      danger: true,
+                      icon: h(DeleteOutlined)
+                    })
+                }
+              )
+            ]
+          })
         }
       })
       return {
-        inputColumns: !columnSelectable
-          ? basicColumns
-          : ([selection, ...basicColumns.slice(1)] as TableColumns),
+        inputColumns: inputColumns(),
         outputColumns: outputColumns,
         inputTableWidth: calculateTableWidth(basicColumns),
         outputTableWidth: calculateTableWidth(outputColumns)
@@ -306,10 +319,18 @@ export const useModelColumns = () => {
         title: t('project.synchronization_definition.field_name'),
         key: 'name',
         ...COLUMN_WIDTH_CONFIG['name'],
-        render: (row: any) => {
+        customRender: ({ record }: any) => {
           // Mark the same field name value in red.
           const onlyNameColumnTableData = outputTableData.map((o: any) => o.name)
-          return h('span', { class: onlyNameColumnTableData.indexOf(row.name) !== onlyNameColumnTableData.lastIndexOf(row.name)  && 'row-error' }, row.name)
+          return h(
+            'span',
+            {
+              class:
+                onlyNameColumnTableData.indexOf(record.name) !==
+                  onlyNameColumnTableData.lastIndexOf(record.name) && 'row-error'
+            },
+            record.name
+          )
         }
       } as TableColumn
       outputColumns.splice(
@@ -319,8 +340,8 @@ export const useModelColumns = () => {
           title: t('project.synchronization_definition.original_field'),
           key: 'original_field',
           ...COLUMN_WIDTH_CONFIG['name'],
-          render: (row: any) => {
-            return h('span', { class: row.isError && 'row-error' }, row.original_field)
+          customRender: ({ record }: any) => {
+            return h('span', { class: record.isError && 'row-error' }, record.original_field)
           }
         },
         nameColumn
@@ -331,22 +352,28 @@ export const useModelColumns = () => {
         key: 'operation',
         ...COLUMN_WIDTH_CONFIG['operation'](1),
         width: 60,
-        render(row: any, index: number) {
-          return row.isSplit
+        customRender: ({ record }: any) => {
+          return record.isSplit
             ? h(
-                NPopconfirm,
+                Popconfirm as any,
                 {
-                  onPositiveClick() {
-                    //outputTableData.splice(index, 1)
-
+                  title: t('project.synchronization_definition.delete_confirm'),
+                  onConfirm: () => {
                     // When a piece of information is deleted, the entries that
                     // are divided at the same time as the piece of information
                     // will be deleted together.
-                    remove(outputTableData, (i => (i.original_field === row.original_field) && i.isSplit))
+                    remove(
+                      outputTableData,
+                      (i) => i.original_field === record.original_field && i.isSplit
+                    )
 
                     // After all the split fields are deleted, the Unsplit button is grayed out.
-                    const sourceGroup = outputTableData.filter((o: any) => !o.isSplit).map((o: any) => o.name)
-                    const splitGroup = outputTableData.filter((o: any) => o.isSplit).map((o: any) => o.original_field)
+                    const sourceGroup = outputTableData
+                      .filter((o: any) => !o.isSplit)
+                      .map((o: any) => o.name)
+                    const splitGroup = outputTableData
+                      .filter((o: any) => o.isSplit)
+                      .map((o: any) => o.original_field)
 
                     sourceGroup.forEach((s: any) => {
                       if (splitGroup.indexOf(s) < 0) {
@@ -356,43 +383,36 @@ export const useModelColumns = () => {
                   }
                 },
                 {
-                  trigger: () =>
-                    h(
-                      NButton,
-                      { circle: true, size: 'small', type: 'error' },
-                      h(NIcon, {}, () => h(DeleteOutlined))
-                    ),
                   default: () =>
-                    t('project.synchronization_definition.delete_confirm')
+                    h(Button as any, {
+                      shape: 'circle',
+                      size: 'small',
+                      danger: true,
+                      icon: h(DeleteOutlined)
+                    })
                 }
               )
             : h(
-                NTooltip,
-                {},
+                Tooltip as any,
+                { title: t('project.synchronization_definition.split') },
                 {
-                  trigger: () =>
-                    h(
-                      NButton,
-                      {
-                        circle: true,
-                        size: 'small',
-                        type: 'info',
-                        disabled: row.splitDisabled,
-                        onClick() {
-                          handleSplit(row, outputTableData)
-                        }
-                      },
-                      h(NIcon, {}, () => h(ColumnHeightOutlined))
-                    ),
-                  default: () => t('project.synchronization_definition.split')
+                  default: () =>
+                    h(Button as any, {
+                      shape: 'circle',
+                      size: 'small',
+                      type: 'primary',
+                      disabled: record.splitDisabled,
+                      icon: h(ColumnHeightOutlined),
+                      onClick: () => {
+                        handleSplit(record, outputTableData)
+                      }
+                    })
                 }
               )
         }
       })
       return {
-        inputColumns: !columnSelectable
-          ? basicColumns
-          : ([selection, ...basicColumns.slice(1)] as TableColumns),
+        inputColumns: inputColumns(),
         outputColumns: outputColumns,
         inputTableWidth: calculateTableWidth(basicColumns),
         outputTableWidth: calculateTableWidth(outputColumns)
@@ -406,47 +426,23 @@ export const useModelColumns = () => {
         title: t('project.synchronization_definition.field_name'),
         key: 'name',
         ...COLUMN_WIDTH_CONFIG['name'],
-        render: (row: any, index) => {
+        customRender: ({ record, index }: any) => {
           // Mark the same field name value in red.
           const onlyNameColumnTableData = outputTableData.map((o: any) => o.name)
-          return row.copyTimes !== -1 ? 
-                h('span', { class: onlyNameColumnTableData.indexOf(row.name) !== onlyNameColumnTableData.lastIndexOf(row.name)  && 'row-error' }, row.name)
-                : row.isEdit ? 
-                h(NFormItem,
-                  {
-                    showLabel: false,
-                    validationStatus: !row.name ? 'error' : 'success',
-                    feedback: !row.name
-                      ? t('project.synchronization_definition.name_tips')
-                      : ''
-                  },
-                  () =>
-                    h(NInput, {
-                      value: outputTableData[index].name,
-                      onUpdateValue(v) {
-                        outputTableData[index].name = v
-                      },
-                      onBlur() {
-                        outputTableData[index].isEdit = false
-                      }
-                    })
-                  )
-                : // @ts-ignore
-                h('div', { align: 'center', style: { display: 'flex', 'flex-wrap': 'no-wrap', 'align-items': 'center' } }, [
-                  h(NEllipsis, {}, [row.name as any]),
-                  h(
-                    NButton,
-                    {
-                      quaternary: true,
-                      circle: true,
-                      size: 'small',
-                      onClick() {
-                        outputTableData[index].isEdit = true
-                      }
-                    },
-                    { icon: h(NIcon, null, () => h(EditOutlined)) }
-                  )
-                ])
+          return record.copyTimes !== -1
+            ? h(
+                'span',
+                {
+                  class:
+                    onlyNameColumnTableData.indexOf(record.name) !==
+                      onlyNameColumnTableData.lastIndexOf(record.name) &&
+                    'row-error'
+                },
+                record.name
+              )
+            : record.isEdit
+            ? renderNameEditor(record, index)
+            : renderNameWithEdit(record, index)
         }
       } as TableColumn
 
@@ -457,9 +453,7 @@ export const useModelColumns = () => {
           title: t('project.synchronization_definition.original_field'),
           key: 'original_field',
           ...COLUMN_WIDTH_CONFIG['name'],
-          render: (row: any) => {
-            return row.original_field
-          }
+          customRender: ({ record }: any) => record.original_field
         },
         nameColumn
       )
@@ -469,64 +463,63 @@ export const useModelColumns = () => {
         key: 'operation',
         ...COLUMN_WIDTH_CONFIG['operation'](1),
         width: 60,
-        render(row: any, index: number) {
-          return row.copyTimes === -1
+        customRender: ({ record, index }: any) => {
+          return record.copyTimes === -1
             ? h(
-                NPopconfirm,
+                Popconfirm as any,
                 {
-                  onPositiveClick() {
+                  title: t('project.synchronization_definition.delete_confirm'),
+                  onConfirm: () => {
                     outputTableData.splice(index, 1)
                   }
                 },
                 {
-                  trigger: () =>
-                    h(
-                      NButton,
-                      { circle: true, size: 'small', type: 'error' },
-                      h(NIcon, {}, () => h(DeleteOutlined))
-                    ),
                   default: () =>
-                    t('project.synchronization_definition.delete_confirm')
+                    h(Button as any, {
+                      shape: 'circle',
+                      size: 'small',
+                      danger: true,
+                      icon: h(DeleteOutlined)
+                    })
                 }
               )
             : h(
-                NTooltip,
-                {},
+                Tooltip as any,
+                { title: t('project.synchronization_definition.copy_field') },
                 {
-                  trigger: () =>
-                    h(
-                      NButton,
-                      {
-                        circle: true,
-                        size: 'small',
-                        type: 'info',
-                        onClick() {
-                          const result = outputTableData.filter(
-                            (o: any) => (o.original_field === row.original_field) && (o.original_field !== o.name)
-                          )
-
-                          const maxCopyTimes: any = max(result.map((r: any) => Number(r.name.split(r.original_field)[1])))
-
-                          outputTableData[index].copyTimes = (maxCopyTimes ?? 0) + 1
-                          outputTableData.push({
-                            ...row,
-                            name: row.name + row.copyTimes,
-                            copyTimes: -1
-                          })
-                        }
-                      },
-                      h(NIcon, {}, () => h(CopyOutlined))
-                    ),
                   default: () =>
-                    t('project.synchronization_definition.copy_field')
+                    h(Button as any, {
+                      shape: 'circle',
+                      size: 'small',
+                      type: 'primary',
+                      icon: h(CopyOutlined),
+                      onClick: () => {
+                        const result = outputTableData.filter(
+                          (o: any) =>
+                            o.original_field === record.original_field &&
+                            o.original_field !== o.name
+                        )
+
+                        const maxCopyTimes: any = max(
+                          result.map((r: any) =>
+                            Number(r.name.split(r.original_field)[1])
+                          )
+                        )
+
+                        outputTableData[index].copyTimes = (maxCopyTimes ?? 0) + 1
+                        outputTableData.push({
+                          ...record,
+                          name: record.name + record.copyTimes,
+                          copyTimes: -1
+                        })
+                      }
+                    })
                 }
               )
         }
       })
       return {
-        inputColumns: !columnSelectable
-          ? basicColumns
-          : ([selection, ...basicColumns.slice(1)] as TableColumns),
+        inputColumns: inputColumns(),
         outputColumns: outputColumns,
         inputTableWidth: calculateTableWidth(basicColumns),
         outputTableWidth: calculateTableWidth(outputColumns)
@@ -539,19 +532,16 @@ export const useModelColumns = () => {
         title: t('project.synchronization_definition.field_type'),
         key: 'type',
         ...COLUMN_WIDTH_CONFIG['type'],
-        ellipsis: {
-          tooltip: true
-        },
-        render: (row: any) => row.outputDataType ? row.outputDataType : row.type
+        ellipsis: true,
+        customRender: ({ record }: any) =>
+          record.outputDataType ? record.outputDataType : record.type
       }
       resultColumns.splice(2, 1, type)
       return resultColumns
     }
 
     return {
-      inputColumns: !columnSelectable
-        ? basicColumns
-        : ([selection, ...basicColumns.slice(1)] as TableColumns),
+      inputColumns: inputColumns(),
       outputColumns: nodeType !== 'source' ? basicColumns : sourceOutputCheckType(),
       inputTableWidth: calculateTableWidth(basicColumns),
       outputTableWidth: calculateTableWidth(basicColumns)

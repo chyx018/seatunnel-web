@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, inject, computed } from 'vue'
-import { NTooltip, NProgress } from 'naive-ui'
+import { Progress, Tooltip } from 'ant-design-vue'
 import styles from './index.module.scss'
 import { ModernNodeData, determineNodeType } from './use-dag-node'
 import { CanvasDesignTokens, getNodeStateColor, NodeType } from './design-tokens'
@@ -194,55 +194,53 @@ const Node = defineComponent({
         {/* 节点图标 */}
         
         {/* 节点标签 */}
-        <NTooltip trigger='hover' placement='top'>
-          {{
-            trigger: () => (
-              <div class={styles['dag-node-label']} style={{ color: getTextColor() }}>
-                <span>{name}</span>
+        <Tooltip
+          placement='top'
+          title={
+            <div>
+              <div><strong>{name}</strong></div>
+              <div style={{ fontSize: '12px', opacity: 0.8 }}>
+                类型: {actualNodeType.value === 'source' ? '数据源' : actualNodeType.value === 'sink' ? '数据目标' : '数据转换'}
               </div>
-            ),
-            default: () => (
-              <div>
-                <div><strong>{name}</strong></div>
+              {status !== 'idle' && (
                 <div style={{ fontSize: '12px', opacity: 0.8 }}>
-                  类型: {actualNodeType.value === 'source' ? '数据源' : actualNodeType.value === 'sink' ? '数据目标' : '数据转换'}
+                  状态: {status === 'running' ? '运行中' : status === 'success' ? '成功' : status === 'error' ? '错误' : status === 'warning' ? '警告' : status}
                 </div>
-                {status !== 'idle' && (
-                  <div style={{ fontSize: '12px', opacity: 0.8 }}>
-                    状态: {status === 'running' ? '运行中' : status === 'success' ? '成功' : status === 'error' ? '错误' : status === 'warning' ? '警告' : status}
-                  </div>
-                )}
-                {statusMessage && (
-                  <div style={{ fontSize: '12px', opacity: 0.8 }}>
-                    信息: {statusMessage}
-                  </div>
-                )}
-                {metadata.description && (
-                  <div style={{ fontSize: '12px', opacity: 0.8 }}>
-                    描述: {metadata.description}
-                  </div>
-                )}
-                {metadata.tags && metadata.tags.length > 0 && (
-                  <div style={{ fontSize: '12px', opacity: 0.8 }}>
-                    标签: {metadata.tags.join(', ')}
-                  </div>
-                )}
-              </div>
-            )
-          }}
-        </NTooltip>
+              )}
+              {statusMessage && (
+                <div style={{ fontSize: '12px', opacity: 0.8 }}>
+                  信息: {statusMessage}
+                </div>
+              )}
+              {metadata.description && (
+                <div style={{ fontSize: '12px', opacity: 0.8 }}>
+                  描述: {metadata.description}
+                </div>
+              )}
+              {metadata.tags && metadata.tags.length > 0 && (
+                <div style={{ fontSize: '12px', opacity: 0.8 }}>
+                  标签: {metadata.tags.join(', ')}
+                </div>
+              )}
+            </div>
+          }
+        >
+          <div class={styles['dag-node-label']} style={{ color: getTextColor() }}>
+            <span>{name}</span>
+          </div>
+        </Tooltip>
         
         {/* 状态指示器 */}
         
         {/* 进度条 - 仅在运行状态显示 */}
         {status === 'running' && progress > 0 && (
           <div class={styles['dag-node-progress']}>
-            <NProgress 
-              type="line" 
-              percentage={progress} 
-              height={4}
-              color={getNodeStateColor('running')}
-              railColor="rgba(100, 116, 139, 0.2)"
+            <Progress
+              type="line"
+              percent={progress}
+              strokeWidth={4}
+              strokeColor={getNodeStateColor('running')}
+              trailColor="rgba(100, 116, 139, 0.2)"
             />
           </div>
         )}

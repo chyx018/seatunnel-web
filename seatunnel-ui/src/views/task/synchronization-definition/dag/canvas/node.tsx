@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, inject, ref } from 'vue'
-import { NTooltip } from 'naive-ui'
+import { Tooltip } from 'ant-design-vue'
 import styles from './index.module.scss'
 import SourceImg from '../images/source.png'
 import SinkImg from '../images/sink.png'
@@ -99,13 +99,10 @@ const Node = defineComponent({
         }}
       >
         <img src={icon.value} class={styles['dag-node-icon']} />
-        <NTooltip trigger='hover'>
-          {{
-            trigger: () => <div class={styles['dag-node-label']}>{name}</div>,
-            default: () => name
-          }}
-        </NTooltip>
-        
+        <Tooltip title={name} trigger='hover'>
+          <div class={styles['dag-node-label']}>{name}</div>
+        </Tooltip>
+
         {/* 状态指示器 */}
         {isError && (
           <div class={styles['dag-node-status']} style={{ background: '#EF4444' }} />

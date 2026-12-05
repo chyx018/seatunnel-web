@@ -17,59 +17,62 @@
 
 import { h, ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { EditOutlined } from '@vicons/antd'
-import { NButton, NSpace } from 'naive-ui'
-import {useTableOperation} from "@/hooks";
-//import type { TableColumns, VirtualTableRecord } from '../types'
+import { EditOutlined } from '@ant-design/icons-vue'
+import { useTableOperation } from '@/hooks'
+import type { TableColumnsType } from 'ant-design-vue'
 
 export function useColumns(onCallback: Function) {
   const { t } = useI18n()
-  const columns = ref()
-  const getColumns = () => {
-    const columns = [
+  const columns = ref<TableColumnsType>([])
+  const getColumns = (): TableColumnsType => {
+    return [
       {
         title: 'ID',
         key: 'id',
-        render: (ignore: any, index: number) => index + 1
+        customRender: ({ index }) => index + 1
       },
       {
         title: t('virtual_tables.table_name'),
+        dataIndex: 'tableName',
         key: 'tableName',
         align: 'left'
       },
       {
         title: t('virtual_tables.database_name'),
+        dataIndex: 'databaseName',
         key: 'databaseName',
         align: 'left'
       },
       {
         title: t('virtual_tables.source_name'),
+        dataIndex: 'datasourceName',
         key: 'datasourceName',
         align: 'left'
       },
       {
         title: t('virtual_tables.source_type'),
+        dataIndex: 'pluginName',
         key: 'pluginName'
       },
       {
         title: t('virtual_tables.creator'),
+        dataIndex: 'createUserName',
         key: 'createUserName'
       },
       {
         title: t('virtual_tables.creation_time'),
+        dataIndex: 'createTime',
         key: 'createTime'
-        //render: (rowData: VirtualTableRecord) =>
-        //  renderTableTime(rowData.createTime)
       },
       {
         title: t('virtual_tables.updater'),
+        dataIndex: 'updateUserName',
         key: 'updateUserName'
       },
       {
         title: t('virtual_tables.update_time'),
+        dataIndex: 'updateTime',
         key: 'updateTime'
-        //render: (rowData: VirtualTableRecord) =>
-        //  renderTableTime(rowData.createTime)
       },
       useTableOperation({
         title: t('virtual_tables.operation'),
@@ -78,12 +81,13 @@ export function useColumns(onCallback: Function) {
           {
             text: t('datasource.edit'),
             icon: h(EditOutlined),
-            onClick: (rowData) => void onCallback(rowData.tableId, 'edit')
+            onClick: (record: any) => void onCallback(record.tableId, 'edit')
           },
           {
             isDelete: true,
             text: t('datasource.delete'),
-            onPositiveClick: (rowData) => void onCallback(rowData.tableId, 'delete'),
+            onPositiveClick: (record: any) =>
+              void onCallback(record.tableId, 'delete'),
             negativeText: t('datasource.cancel'),
             positiveText: t('datasource.confirm'),
             popTips: t('datasource.delete_confirm')
@@ -91,7 +95,6 @@ export function useColumns(onCallback: Function) {
         ]
       })
     ]
-    return columns
   }
 
   watch(useI18n().locale, () => {

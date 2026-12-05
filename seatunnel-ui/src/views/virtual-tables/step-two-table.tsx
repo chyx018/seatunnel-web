@@ -16,22 +16,18 @@
  */
 import { defineComponent, PropType, toRef, ref, onMounted } from 'vue'
 import {
-  NTable,
-  NText,
-  NTooltip,
-  NFormItem,
-  NInput,
-  NSelect,
-  NSpace,
-  NButton,
-  NPopconfirm,
-  NIcon,
-  NEmpty
-} from 'naive-ui'
+  Button,
+  Empty,
+  Input,
+  Popconfirm,
+  Select,
+  Space,
+  Tooltip,
+  Typography
+} from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import { EditOutlined, DeleteOutlined } from '@vicons/antd'
+import { EditOutlined, DeleteOutlined } from '@ant-design/icons-vue'
 import styles from './index.module.scss'
-//import type { IDetailTableRecord } from './types'
 
 const EditRow = defineComponent({
   name: 'EditRow',
@@ -58,116 +54,110 @@ const EditRow = defineComponent({
       emit('updateValue', field, value)
     }
     onMounted(() => {
-      inputRef.value.focus()
+      inputRef.value?.focus()
     })
     return () => (
       <tr>
         <td>
-          <NFormItem
-            showLabel={false}
-            feedback={
-              props.row.fieldName ? '' : t('virtual_tables.field_name_tips')
+          <Input
+            autofocus
+            allowClear
+            status={props.row.fieldName ? undefined : 'error'}
+            value={props.row.fieldName}
+            onUpdate:value={(value: string) =>
+              void onUpdateValue('fieldName', value)
             }
-            validation-status={props.row.fieldName ? '' : 'error'}
-          >
-            <NInput
-              autofocus
-              value={props.row.fieldName}
-              clearable
-              onUpdateValue={(value) => void onUpdateValue('fieldName', value)}
-              ref={inputRef}
-            />
-          </NFormItem>
+            ref={inputRef}
+          />
+          {!props.row.fieldName && (
+            <div style={{ color: '#ff4d4f', fontSize: '12px', lineHeight: '14px' }}>
+              {t('virtual_tables.field_name_tips')}
+            </div>
+          )}
         </td>
         <td>
-          <NFormItem showLabel={false} v-show={props.row.isEdit}>
-            <NSelect
+          <div v-show={props.row.isEdit}>
+            <Select
               ref={fieldTypeRef}
+              showSearch
               value={props.row.fieldType}
               options={props.fieldTypes.map((item) => ({
                 label: item,
                 value: item
               }))}
-              filterable
-              onUpdateValue={(value) => void onUpdateValue('fieldType', value)}
-            />
-          </NFormItem>
-        </td>
-        <td>
-          <NFormItem showLabel={false}>
-            <NSelect
-              value={props.row.nullable as number}
-              options={[
-                { value: 1, label: t('virtual_tables.yes') },
-                { value: 0, label: t('virtual_tables.no') }
-              ]}
-              onUpdateValue={(value) => void onUpdateValue('nullable', value)}
-            />
-          </NFormItem>
-        </td>
-        <td>
-          <NFormItem showLabel={false}>
-            <NSelect
-              value={props.row.primaryKey as number}
-              options={[
-                { value: 1, label: t('virtual_tables.yes') },
-                { value: 0, label: t('virtual_tables.no') }
-              ]}
-              onUpdateValue={(value) => void onUpdateValue('primaryKey', value)}
-            />
-          </NFormItem>
-        </td>
-        <td>
-          <NFormItem showLabel={false}>
-            <NInput
-              value={props.row.fieldComment}
-              clearable
-              onUpdateValue={(value) =>
-                void onUpdateValue('fieldComment', value)
+              onChange={(value: string) =>
+                void onUpdateValue('fieldType', value)
               }
             />
-          </NFormItem>
+          </div>
         </td>
         <td>
-          <NFormItem showLabel={false}>
-            <NInput
-              value={props.row.defaultValue}
-              clearable
-              onUpdateValue={(value) =>
-                void onUpdateValue('defaultValue', value)
-              }
-            />
-          </NFormItem>
+          <Select
+            value={props.row.nullable as number}
+            options={[
+              { value: 1, label: t('virtual_tables.yes') },
+              { value: 0, label: t('virtual_tables.no') }
+            ]}
+            onChange={(value: number) => void onUpdateValue('nullable', value)}
+          />
+        </td>
+        <td>
+          <Select
+            value={props.row.primaryKey as number}
+            options={[
+              { value: 1, label: t('virtual_tables.yes') },
+              { value: 0, label: t('virtual_tables.no') }
+            ]}
+            onChange={(value: number) =>
+              void onUpdateValue('primaryKey', value)
+            }
+          />
+        </td>
+        <td>
+          <Input
+            allowClear
+            value={props.row.fieldComment}
+            onUpdate:value={(value: string) =>
+              void onUpdateValue('fieldComment', value)
+            }
+          />
+        </td>
+        <td>
+          <Input
+            allowClear
+            value={props.row.defaultValue}
+            onUpdate:value={(value: string) =>
+              void onUpdateValue('defaultValue', value)
+            }
+          />
         </td>
         {!props.plain && (
           <td>
-            <NFormItem showLabel={false}>
-              <NSpace align='start'>
-                <NButton
-                  size='small'
-                  onClick={() => void onUpdateValue('isEdit', false)}
-                >
-                  {t('virtual_tables.cancel')}
-                </NButton>
-                <NButton
-                  type='primary'
-                  size='small'
-                  onClick={() => {
-                    if (!props.row.fieldName) {
-                      inputRef.value.focus()
-                      return
-                    }
-                    if (!props.row.fieldType) {
-                      fieldTypeRef.value.focus()
-                      return
-                    }
-                    onUpdateValue('isEdit', false)
-                  }}
-                >
-                  {t('virtual_tables.confirm')}
-                </NButton>
-              </NSpace>
-            </NFormItem>
+            <Space align='start'>
+              <Button
+                size='small'
+                onClick={() => void onUpdateValue('isEdit', false)}
+              >
+                {t('virtual_tables.cancel')}
+              </Button>
+              <Button
+                type='primary'
+                size='small'
+                onClick={() => {
+                  if (!props.row.fieldName) {
+                    inputRef.value?.focus()
+                    return
+                  }
+                  if (!props.row.fieldType) {
+                    fieldTypeRef.value?.focus()
+                    return
+                  }
+                  onUpdateValue('isEdit', false)
+                }}
+              >
+                {t('virtual_tables.confirm')}
+              </Button>
+            </Space>
           </td>
         )}
       </tr>
@@ -195,29 +185,31 @@ const StepTwoTable = defineComponent({
     const { t } = useI18n()
     const listRef = toRef(props, 'list')
     return () => (
-      <NTable striped class={styles['step-two-table']}>
-        <thead>
-          <th>
-            <NText type='error'>*</NText>
-            {t('virtual_tables.field_name')}
-          </th>
-          <th class={styles['table-cell-center']}>
-            <NText type='error'>*</NText>
-            {t('virtual_tables.field_type')}
-          </th>
-          <th class={styles['table-cell-center']}>
-            <NText type='error'>*</NText>
-            {t('virtual_tables.is_null')}
-          </th>
-          <th class={styles['table-cell-center']}>
-            <NText type='error'>*</NText>
-            {t('virtual_tables.is_primary_key')}
-          </th>
-          <th>{t('virtual_tables.description')}</th>
-          <th>{t('virtual_tables.default_value')}</th>
-          {!props.plain && <th>{t('virtual_tables.operation')}</th>}
+      <table class={['ant-table', styles['step-two-table']]}>
+        <thead class='ant-table-thead'>
+          <tr>
+            <th>
+              <Typography.Text type='danger'>*</Typography.Text>
+              {t('virtual_tables.field_name')}
+            </th>
+            <th class={styles['table-cell-center']}>
+              <Typography.Text type='danger'>*</Typography.Text>
+              {t('virtual_tables.field_type')}
+            </th>
+            <th class={styles['table-cell-center']}>
+              <Typography.Text type='danger'>*</Typography.Text>
+              {t('virtual_tables.is_null')}
+            </th>
+            <th class={styles['table-cell-center']}>
+              <Typography.Text type='danger'>*</Typography.Text>
+              {t('virtual_tables.is_primary_key')}
+            </th>
+            <th>{t('virtual_tables.description')}</th>
+            <th>{t('virtual_tables.default_value')}</th>
+            {!props.plain && <th>{t('virtual_tables.operation')}</th>}
+          </tr>
         </thead>
-        <tbody>
+        <tbody class='ant-table-tbody'>
           {listRef.value.map((row, index) =>
             row.isEdit && !props.plain ? (
               <EditRow
@@ -225,10 +217,7 @@ const StepTwoTable = defineComponent({
                 row={row}
                 plain={props.plain}
                 fieldTypes={props.fieldTypes}
-                onUpdateValue={(
-                  field: keyof any,
-                  value: any
-                ) => {
+                onUpdateValue={(field: keyof any, value: any) => {
                   // @ts-ignore
                   listRef.value[index][field] = value
                 }}
@@ -264,50 +253,34 @@ const StepTwoTable = defineComponent({
                 </td>
                 {!props.plain && (
                   <td>
-                    <NSpace align='start'>
-                      <NTooltip>
-                        {{
-                          trigger: () => (
-                            <NButton
-                              type='primary'
-                              circle
-                              size='small'
-                              onClick={() => {
-                                listRef.value[index]['isEdit'] = true
-                              }}
-                            >
-                              <NIcon>
-                                <EditOutlined />
-                              </NIcon>
-                            </NButton>
-                          ),
-                          default: () => t('virtual_tables.edit')
-                        }}
-                      </NTooltip>
-                      <NTooltip>
-                        {{
-                          trigger: () => (
-                            <NPopconfirm
-                              onPositiveClick={() => {
-                                listRef.value.splice(index, 1)
-                              }}
-                            >
-                              {{
-                                trigger: () => (
-                                  <NButton type='error' circle size='small'>
-                                    <NIcon>
-                                      <DeleteOutlined />
-                                    </NIcon>
-                                  </NButton>
-                                ),
-                                default: () => t('virtual_tables.delete_confirm')
-                              }}
-                            </NPopconfirm>
-                          ),
-                          default: () => t('virtual_tables.delete')
-                        }}
-                      </NTooltip>
-                    </NSpace>
+                    <Space align='start'>
+                      <Tooltip title={t('virtual_tables.edit')}>
+                        <Button
+                          type='primary'
+                          shape='circle'
+                          size='small'
+                          icon={<EditOutlined />}
+                          onClick={() => {
+                            listRef.value[index]['isEdit'] = true
+                          }}
+                        />
+                      </Tooltip>
+                      <Tooltip title={t('virtual_tables.delete')}>
+                        <Popconfirm
+                          title={t('virtual_tables.delete_confirm')}
+                          onConfirm={() => {
+                            listRef.value.splice(index, 1)
+                          }}
+                        >
+                          <Button
+                            danger
+                            shape='circle'
+                            size='small'
+                            icon={<DeleteOutlined />}
+                          />
+                        </Popconfirm>
+                      </Tooltip>
+                    </Space>
                   </td>
                 )}
               </tr>
@@ -315,11 +288,11 @@ const StepTwoTable = defineComponent({
           )}
           <tr v-show={!listRef.value.length}>
             <td colspan={6}>
-              <NEmpty />
+              <Empty />
             </td>
           </tr>
         </tbody>
-      </NTable>
+      </table>
     )
   }
 })

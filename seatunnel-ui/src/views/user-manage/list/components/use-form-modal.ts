@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { reactive, ref, SetupContext } from 'vue'
+import { reactive, ref, toRaw, SetupContext } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { userAdd, userUpdate } from '@/service/user'
 
@@ -35,23 +35,28 @@ export function useFormModal(
     rules: {
       username: {
         required: true,
-        trigger: ['input', 'blur'],
+        trigger: ['change', 'blur'],
         message: t('user_manage.model_validate_tips')
       },
       password: {
         required: true,
-        trigger: ['input', 'blur'],
+        trigger: ['change', 'blur'],
         message: t('user_manage.model_validate_tips')
       }
     }
   })
 
   const handleValidate = (status: number) => {
-    state.userManageForm.validate((errors: any) => {
-      if (errors) return
+    const form = toRaw(state.userManageForm) as any
+    if (!form) return
 
-      status === 0 ? handleAdd() : handleUpdate()
-    })
+    // AntD 的 validate 返回 Promise，校验失败时 reject
+    form
+      .validate()
+      .then(() => {
+        status === 0 ? handleAdd() : handleUpdate()
+      })
+      .catch(() => {})
   }
 
   const clearForm = () => {
@@ -59,6 +64,9 @@ export function useFormModal(
     state.model.username = ''
     state.model.password = ''
     state.model.status = 0
+    // AntD Modal 关闭后不会销毁内容，这里手动清掉上一次的校验结果
+    const form = toRaw(state.userManageForm) as any
+    form?.clearValidate?.()
   }
 
   const handleAdd = () => {

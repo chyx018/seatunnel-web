@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, onMounted, Ref, ref } from 'vue'
-import { NGi, NGrid, NCard, NSpace } from 'naive-ui'
+import { Card, Col, Row, Space } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { Graph } from '@antv/x6'
 import { useDagGraph } from './dag/use-dag-graph'
@@ -100,20 +100,20 @@ const TaskDefinition = defineComponent({
   },
   render() {
     return (
-      <NGrid x-gap='12'>
-        <NGi span='20'>
-          <NCard class={styles['left-panel']}>
+      <Row gutter={12}>
+        <Col span={20}>
+          <Card class={styles['left-panel']}>
             <div class={styles['workflow-dag']}>
               <div ref='container' class={styles.container}>
                 <div ref='dag-container' class={styles['dag-container']} />
                 <div ref='minimap-container' class={styles.minimap} />
               </div>
             </div>
-          </NCard>
-        </NGi>
-        <NGi span='4'>
-          <NCard class={styles['right-panel']}>
-              <NSpace vertical>
+          </Card>
+        </Col>
+        <Col span={4}>
+          <Card class={styles['right-panel']}>
+              <Space direction='vertical' style={{ width: '100%' }}>
                 <div class={styles['info-item']}>
                   <h4><strong>{this.t('project.synchronization_instance.task_name')}</strong></h4>
                   <p>{this.jobConfig.name}</p>
@@ -132,10 +132,10 @@ const TaskDefinition = defineComponent({
                     <p>{i.value || '-'}</p>
                   </div>
                 ))}
-              </NSpace>
-            </NCard>
-        </NGi>
-      </NGrid>
+              </Space>
+            </Card>
+        </Col>
+      </Row>
     )
   }
 })

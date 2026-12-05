@@ -39,7 +39,7 @@ SQL 层迁移见 [docs/PG-SQL-CHANGES.md](docs/PG-SQL-CHANGES.md)，框架迁移
 
 | SeaTunnel Web 版本 | SeaTunnel 版本 | 文档 |
 |---|---|---|
-| 1.0.3-SNAPSHOT（本 Fork，`dev/engine-rest-v2`） | 3.1.0（REST API v2） | [FORK-CHANGES.md](FORK-CHANGES.md) |
+| 3.1.0-SNAPSHOT（本 Fork，`branch-3.1`，tag `3.1.0-rc01`） | 3.1.0（REST API v2） | [发布说明](docs/RELEASE-NOTES-3.1.0.md) / [FORK-CHANGES.md](FORK-CHANGES.md) |
 | 1.0.3-SNAPSHOT（上游） | 2.3.11 | [上游 README](https://github.com/apache/seatunnel-web/blob/main/README.md) |
 | 1.0.2 | 2.3.8 | [上游 1.0.2 文档](https://github.com/apache/seatunnel-web/blob/1.0.2-release/README.md) |
 
@@ -163,9 +163,8 @@ export ST_WEB_BASEDIR_PATH=$PWD/run
 
 #### 2.5 运行前端
 
-前端迁移已开始：Vue 3.5 + Vite 6 + Ant Design Vue。登录页、布局层（App 根节点、页头菜单、侧边栏、
-用户下拉）、数据源列表与新建/编辑页、共享动态表单、DAG 节点配置与任务设置、虚拟表第二步已迁移，
-其余页面暂用 naive-ui，后续按功能域逐步替换。
+前端已全部跑在 Vue 3.5 + Vite 6 + Ant Design Vue 上：所有页面、共享组件与表格/表单 hooks 均已迁移，
+`naive-ui` 与 `@vicons/antd` 已从依赖里去掉。@antv/x6 画布、echarts 等保持原样。
 
 ```bash
 cd seatunnel-ui

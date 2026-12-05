@@ -17,14 +17,7 @@
 
 import { defineComponent, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  NDrawer,
-  NDrawerContent,
-  NSpace,
-  NButton,
-  NTabs,
-  NTabPane
-} from 'naive-ui'
+import { Button, Drawer, Space, TabPane, Tabs } from 'ant-design-vue'
 import { useNodeSettingModal } from './use-node-setting'
 import NodeModeModal from './node-model'
 import ConfigurationForm from './configuration-form'
@@ -80,54 +73,54 @@ const NodeSetting = defineComponent({
     )
 
     return () => (
-      <NDrawer show={props.show} width={state.width} zIndex={1000}>
-        <NDrawerContent>
-          {{
-            default: () => (
-              <NTabs onUpdateValue={handleTab} value={state.tab}>
-                <NTabPane
-                  name='configuration'
-                  tab={t('project.synchronization_definition.configuration')}
-                  displayDirective='show'
-                >
-                  <ConfigurationForm
-                    nodeType={props.nodeInfo.type}
-                    nodeId={props.nodeInfo.pluginId}
-                    transformType={props.nodeInfo.connectorType}
-                    ref={configurationFormRef}
-                    onTableNameChange={handleChangeTable}
-                  />
-                </NTabPane>
-                <NTabPane
-                  name='model'
-                  tab={t('project.synchronization_definition.model')}
-                  displayDirective='show'
-                >
-                  <NodeModeModal
-                    ref={modelRef}
-                    type={props.nodeInfo.type}
-                    transformType={props.nodeInfo.connectorType}
-                    predecessorsNodeId={props.nodeInfo.predecessorsNodeId}
-                    currentNodeId={props.nodeInfo.pluginId}
-                    schemaError={props.nodeInfo.schemaError}
-                    refForm={configurationFormRef}
-                  />
-                </NTabPane>
-              </NTabs>
-            ),
-            footer: () => (
-              <NSpace>
-                <NButton onClick={cancelModal}>
-                  {t('project.synchronization_definition.cancel')}
-                </NButton>
-                <NButton onClick={onSave} type='primary'>
-                  {t('project.synchronization_definition.confirm')}
-                </NButton>
-              </NSpace>
-            )
-          }}
-        </NDrawerContent>
-      </NDrawer>
+      <Drawer
+        open={props.show}
+        width={state.width}
+        zIndex={1000}
+        closable={false}
+        onClose={cancelModal}
+        footer={
+          <Space>
+            <Button onClick={cancelModal}>
+              {t('project.synchronization_definition.cancel')}
+            </Button>
+            <Button onClick={onSave} type='primary'>
+              {t('project.synchronization_definition.confirm')}
+            </Button>
+          </Space>
+        }
+      >
+        <Tabs activeKey={state.tab} onChange={handleTab}>
+          <TabPane
+            key='configuration'
+            tab={t('project.synchronization_definition.configuration')}
+            forceRender
+          >
+            <ConfigurationForm
+              nodeType={props.nodeInfo.type}
+              nodeId={props.nodeInfo.pluginId}
+              transformType={props.nodeInfo.connectorType}
+              ref={configurationFormRef}
+              onTableNameChange={handleChangeTable}
+            />
+          </TabPane>
+          <TabPane
+            key='model'
+            tab={t('project.synchronization_definition.model')}
+            forceRender
+          >
+            <NodeModeModal
+              ref={modelRef}
+              type={props.nodeInfo.type}
+              transformType={props.nodeInfo.connectorType}
+              predecessorsNodeId={props.nodeInfo.predecessorsNodeId}
+              currentNodeId={props.nodeInfo.pluginId}
+              schemaError={props.nodeInfo.schemaError}
+              refForm={configurationFormRef}
+            />
+          </TabPane>
+        </Tabs>
+      </Drawer>
     )
   }
 })

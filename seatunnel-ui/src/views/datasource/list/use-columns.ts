@@ -126,18 +126,18 @@ export function useColumns(onCallback: Function) {
                 }
               ),
               h(
-                Popconfirm,
-                {
-                  title: t('datasource.delete_confirm'),
-                  okText: t('datasource.confirm'),
-                  cancelText: t('datasource.cancel'),
-                  onConfirm: () => onCallback(record.id, 'delete')
-                },
+                Tooltip,
+                { title: t('datasource.delete') },
                 {
                   default: () =>
                     h(
-                      Tooltip,
-                      { title: t('datasource.delete') },
+                      Popconfirm,
+                      {
+                        title: t('datasource.delete_confirm'),
+                        okText: t('datasource.confirm'),
+                        cancelText: t('datasource.cancel'),
+                        onConfirm: () => onCallback(record.id, 'delete')
+                      },
                       {
                         default: () =>
                           h(Button, {

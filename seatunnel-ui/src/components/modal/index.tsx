@@ -17,7 +17,7 @@
 
 import { defineComponent, PropType, renderSlot } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NModal, NCard, NButton, NSpace } from 'naive-ui'
+import { Button, Modal as AntdModal, Space } from 'ant-design-vue'
 
 const props = {
   show: {
@@ -78,35 +78,39 @@ const Modal = defineComponent({
       this
 
     return (
-      <NModal
-        v-model={[this.show, 'show']}
-        mask-closable={false}
-        style={{ width: '600px' }}
+      <AntdModal
+        open={this.show}
+        title={this.title}
+        width={600}
+        maskClosable={false}
+        bodyStyle={{ overflowY: 'auto' }}
+        onCancel={onCancel}
+        footer={
+          <Space>
+            {this.cancelShow && (
+              <Button
+                size='small'
+                class={this.cancelClassName}
+                onClick={onCancel}
+              >
+                {this.cancelText || t('modal.cancel')}
+              </Button>
+            )}
+            <Button
+              size='small'
+              type='primary'
+              class={this.confirmClassName}
+              disabled={confirmDisabled}
+              loading={confirmLoading}
+              onClick={onConfirm}
+            >
+              {this.confirmText || t('modal.confirm')}
+            </Button>
+          </Space>
+        }
       >
-        <NCard title={this.title} contentStyle={{ overflowY: 'auto' }}>
-          {{
-            default: () => renderSlot($slots, 'default'),
-            footer: () => (
-              <NSpace justify='end'>
-                {this.cancelShow && (
-                  <NButton quaternary size='small' onClick={onCancel}>
-                    {this.cancelText || t('modal.cancel')}
-                  </NButton>
-                )}
-                <NButton
-                  size='small'
-                  onClick={onConfirm}
-                  disabled={confirmDisabled}
-                  loading={confirmLoading}
-                  type='primary'
-                >
-                  {this.confirmText || t('modal.confirm')}
-                </NButton>
-              </NSpace>
-            )
-          }}
-        </NCard>
-      </NModal>
+        {renderSlot($slots, 'default')}
+      </AntdModal>
     )
   }
 })

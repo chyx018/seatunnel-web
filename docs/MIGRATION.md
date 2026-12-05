@@ -52,7 +52,7 @@ mvn -s /g/code/seatunnel-console/build/settings.xml -Dmaven.test.skip=true \
 启动（H2 内存库，无需 MySQL）：
 
 ```bash
-java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar \
+java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-3.1.0-SNAPSHOT-exec.jar \
      --spring.profiles.active=h2 --server.port=8801
 # → Started SeatunnelApplication in 13.175 seconds
 # → GET / 返回 302 到 /ui/，API 返回 401（鉴权生效）
@@ -125,7 +125,7 @@ java -Xmx512m -jar seatunnel-server/seatunnel-app/target/seatunnel-app-1.0.3-SNA
 psql -U dolphinscheduler -h localhost -d postgres -c "create database seatunnel"
 
 # 启动（走 pg profile，DDL 自动执行）
-java -jar target/seatunnel-app-1.0.3-SNAPSHOT-exec.jar --spring.profiles.active=pg \
+java -jar target/seatunnel-app-3.1.0-SNAPSHOT-exec.jar --spring.profiles.active=pg \
   --SEATUNNEL_DB_URL=jdbc:postgresql://localhost:5432/seatunnel \
   --SEATUNNEL_DB_USER=dolphinscheduler \
   --SEATUNNEL_DB_PASSWORD=dolphinscheduler
@@ -159,14 +159,15 @@ H2 profile 回归也通过（11.5 秒启动）。
 - `jjwt` 保持 0.10.7；JDK 17 下登录、签发和校验 token 均已验证通过。
   升级到 0.12.x 属于可选依赖升级，不是本次迁移的阻塞项。
 
-### P5 前端 naive-ui → Ant Design Vue 🟡（已开始）
+### P5 前端 naive-ui → Ant Design Vue ✅（全部页面已迁移，naive-ui 已移除）
 
 - ✅ 构建栈升级：Vue 3.2 → 3.5，Vite 4 → 6，TypeScript 4.9 → 5.7
 - ✅ 引入 Ant Design Vue 4，`main.ts` 注册组件并接管 `window.$message`
 - ✅ 登录页 `views/login/index.tsx` 已改为 AntD Form/Input/Select/Checkbox/Button
-- ✅ 布局层已迁移：`App.tsx` 外层加 AntD `ConfigProvider`（主题 token 跟随 `themes/modules/*` 与圆角设置、
-  深色走 `darkAlgorithm`、locale 跟随设置），`layouts/dashboard` 的骨架、侧边栏、页头菜单、用户下拉
-  改为 AntD `Layout`/`Menu`/`Dropdown`；图标换成 `@ant-design/icons-vue`
+- ✅ 布局层已迁移：`App.tsx` 外层加 AntD `StyleProvider`（`hashPriority='high'`）+ `ConfigProvider`
+  （主题 token 跟随 `themes/modules/*` 与圆角设置、深色走 `darkAlgorithm`、locale 跟随设置），
+  `layouts/dashboard` 的骨架、侧边栏、页头菜单、用户下拉改为 AntD `Layout`/`Menu`/`Dropdown`；
+  图标换成 `@ant-design/icons-vue`
 - ✅ 数据源列表页已迁移：`views/datasource/list` 改为 AntD `Card`/`Table`/`Input`/`Button`，列定义改用
   `dataIndex` + `customRender`，分页交给 `Table` 的 `pagination`（`onChange` 里区分翻页与改每页条数）；
   选源类型弹窗 `components/source-modal` 改为 AntD `Modal`/`Tabs`/`TabPane`/`Empty`，
@@ -177,12 +178,20 @@ H2 profile 回归也通过（11.5 秒启动）。
 - ✅ 动态表单的调用方已一并迁移：数据源新建/编辑页（`views/datasource/create`）、
   DAG 节点配置表单（`dag/configuration-form`：Select/AutoComplete/Transfer/Radio/Checkbox）、
   DAG 任务设置弹窗（`dag/toolbar/task-setting-modal`）、虚拟表第二步（`views/virtual-tables/step-two-form`）
-- ⬜ 其余页面（任务列表/实例、指标、用户管理、虚拟表其余步骤）仍用 naive-ui，按域逐步替换
+- ✅ 共享组件与 hooks 已迁移：`components/modal`（AntD `Modal`）、`components/button-link`、
+  `components/log-modal`（AntD `Modal` + `<pre>` 日志面板）、`components/column-selector`
+  （`Popover` + `Checkbox.Group`）、`hooks/use-table-operation` / `use-table-link`
+  （改为返回 AntD 列定义 `customRender`）、`hooks/use-text-copy`、`common/column-width-config`
+  （AntD 列片段，`ellipsis` 只支持 `true`）；`useSource` 收敛到
+  `views/datasource/components/use-source.ts` 一份实现
+- ✅ 其余页面已迁移：任务定义列表与 DAG（工具栏、侧栏、节点设置抽屉、模型表格、拆分弹窗）、
+  任务实例（筛选、列选择、日志弹窗、详情与指标）、用户管理、虚拟表（列表、创建向导三步、明细）、
+  设置页
+- ✅ 无用的 naive 组件已删除（`components/card`、`checkbox-tree`、`monaco-editor`、`resource-auth`、
+  `hooks/use-source-type`）；`package.json` 去掉 `naive-ui` 与 `@vicons/antd`（`pnpm-lock.yaml` 需重新生成）
 - **@antv/x6 画布原样保留**（这是 fork 最有价值的资产）
 
-> 迁移期注意：`window.$message` 在 dashboard 内仍是 naive-ui 的实例，因为未迁移页面按 naive 语义传
-> 第二参数（如 `{ duration: 0, closable: true }`，AntD 的 message 不支持 `closable`）。
-> 这些页面迁移时需要一并改成 AntD 的 `message.xxx({ content, duration })`。
+> 迁移期踩到的坑（后续维护参考）：
 > AntD 4.2.6 的 `Dropdown` 只实现了 `overlay`，`menu` 属性不会渲染菜单项；
 > `Table` 列的自定义渲染要用 `customRender({ text, record, index })`（不是 React 的 `render`）；
 > `Tabs` 没有 `items` 属性，仍要用 `TabPane` 子组件。
@@ -193,6 +202,12 @@ H2 profile 回归也通过（11.5 秒启动）。
 > `rules={[{ required: true, validator: () => Promise.resolve() }]}`。
 > AntD 的 `Transfer` 要求 `targetKeys` 是数组，`null` 会在 setup 阶段抛错。
 > 自由输入的表名用 `AutoComplete`（naive 的 `tag` + `allowInput`）。
+> **必须用 `StyleProvider hashPriority='high'`**：AntD 默认用 `:where()` 把选择器压到最低优先级，
+> `.ant-btn-primary` 实际只有 (0,1,0)，会被 Tailwind preflight 的
+> `button, [type='button'] { background-color: transparent }`（属性选择器同为 (0,1,0)，且样式表更靠后）
+> 盖掉，主按钮变成白字透明底，只有 hover 才显形。
+> Popconfirm / Tooltip 的弹层依赖 `requestAnimationFrame`，页面不可见时不会渲染（排查问题时别误判成 bug）。
+> `useTableOperation` 的删除按钮要 `Tooltip` 包 `Popconfirm`（与 naive 原结构一致）。
 
 ### P6 打包与镜像 ✅（安装包与镜像均已验证）
 
@@ -212,7 +227,7 @@ H2 profile 回归也通过（11.5 秒启动）。
 | `spring-boot-starter-test` 由 `provided` 改为 `test` | 测试库（assertj/mockito/byte-buddy/junit）13.6 MB 不再进 fat jar |
 | `seatunnel-datasource-client` 保留 shade，但排除 Web 端不用的运行时 | 客户端 35.7 MB → 13.15 MB；应用 fat jar 109.5 MB → 86.9 MB |
 
-**实测**：`seatunnel-app-1.0.3-SNAPSHOT-exec.jar` 从 **170.4 MB → 109.5 MB → 86.9 MB**，
+**实测**：`seatunnel-app-3.1.0-SNAPSHOT-exec.jar` 从 **170.4 MB → 109.5 MB → 86.9 MB**，
 删除 `target` 后全量重建约 4 分钟，增量构建约 16 秒。
 
 其中 13.6 MB 来自测试库泄漏：`spring-boot-starter-test` 在 app 模块里是 `provided`，

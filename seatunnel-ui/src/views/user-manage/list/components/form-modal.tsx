@@ -16,18 +16,9 @@
  */
 
 import { defineComponent, getCurrentInstance, toRefs, watch } from 'vue'
-import {
-  NForm,
-  NFormItem,
-  NInput,
-  NRadioGroup,
-  NRadio,
-  NIcon,
-  NSpace,
-  NTooltip
-} from 'naive-ui'
+import { Form, FormItem, Input, Radio, Space, Tooltip } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import { BulbOutlined } from '@vicons/antd'
+import { BulbOutlined } from '@ant-design/icons-vue'
 import { useFormModal } from './use-form-modal'
 import Modal from '@/components/modal'
 import type { PropType } from 'vue'
@@ -63,6 +54,19 @@ const FormModal = defineComponent({
       handleValidate(props.status)
     }
 
+    // naive 的 allowInput={trim}：不允许出现首尾空格的值
+    const updateUsername = (value: string) => {
+      state.model.username = trim(value) ? value : value.trim()
+    }
+
+    const updatePassword = (value: string) => {
+      state.model.password = trim(value) ? value : value.trim()
+    }
+
+    const updateStatus = (value: number) => {
+      state.model.status = value
+    }
+
     watch(
       () => props.showModal,
       () => {
@@ -76,7 +80,16 @@ const FormModal = defineComponent({
       }
     )
 
-    return { t, ...toRefs(state), trim, handleCancel, handleConfirm }
+    return {
+      t,
+      ...toRefs(state),
+      trim,
+      handleCancel,
+      handleConfirm,
+      updateUsername,
+      updatePassword,
+      updateStatus
+    }
   },
   render() {
     return (
@@ -95,63 +108,57 @@ const FormModal = defineComponent({
       >
         {{
           default: () => (
-            <NForm model={this.model} rules={this.rules} ref='userManageForm'>
-              <NFormItem label={this.t('user_manage.username')} path='username'>
-                <NSpace align='center'>
-                  <NInput
-                    clearable
-                    maxlength='50'
-                    show-count
-                    allowInput={this.trim}
+            <Form model={this.model} rules={this.rules} ref='userManageForm'>
+              <FormItem label={this.t('user_manage.username')} name='username'>
+                <Space align='center'>
+                  <Input
+                    allowClear
+                    maxlength={50}
+                    showCount
                     style={{ width: '510px' }}
-                    v-model={[this.model.username, 'value']}
+                    value={this.model.username}
+                    onUpdate:value={this.updateUsername}
                   />
-                  <NTooltip placement='right' trigger='hover'>
-                    {{
-                      default: () => (
-                        <span>{this.t('user_manage.username_tips')}</span>
-                      ),
-                      trigger: () => (
-                        <NIcon size='20' style={{ cursor: 'pointer' }}>
-                          <BulbOutlined />
-                        </NIcon>
-                      )
-                    }}
-                  </NTooltip>
-                </NSpace>
-              </NFormItem>
-              <NFormItem label={this.t('user_manage.password')} path='password'>
-                <NSpace align='center'>
-                  <NInput
-                    clearable
-                    type='password'
-                    maxlength='6'
-                    show-count
-                    allowInput={this.trim}
+                  <Tooltip
+                    title={this.t('user_manage.username_tips')}
+                    placement='right'
+                  >
+                    <BulbOutlined
+                      style={{ fontSize: '20px', cursor: 'pointer' }}
+                    />
+                  </Tooltip>
+                </Space>
+              </FormItem>
+              <FormItem label={this.t('user_manage.password')} name='password'>
+                <Space align='center'>
+                  <Input.Password
+                    allowClear
+                    maxlength={6}
+                    showCount
                     style={{ width: '510px' }}
-                    v-model={[this.model.password, 'value']}
+                    value={this.model.password}
+                    onUpdate:value={this.updatePassword}
                   />
-                  <NTooltip placement='right' trigger='hover'>
-                    {{
-                      default: () => (
-                        <span>{this.t('user_manage.password_tips')}</span>
-                      ),
-                      trigger: () => (
-                        <NIcon size='20' style={{ cursor: 'pointer' }}>
-                          <BulbOutlined />
-                        </NIcon>
-                      )
-                    }}
-                  </NTooltip>
-                </NSpace>
-              </NFormItem>
-              <NFormItem label={this.t('user_manage.state')} path='status'>
-                <NRadioGroup v-model={[this.model.status, 'value']}>
-                  <NRadio value={0}>{this.t('user_manage.enable')}</NRadio>
-                  <NRadio value={1}>{this.t('user_manage.disable')}</NRadio>
-                </NRadioGroup>
-              </NFormItem>
-            </NForm>
+                  <Tooltip
+                    title={this.t('user_manage.password_tips')}
+                    placement='right'
+                  >
+                    <BulbOutlined
+                      style={{ fontSize: '20px', cursor: 'pointer' }}
+                    />
+                  </Tooltip>
+                </Space>
+              </FormItem>
+              <FormItem label={this.t('user_manage.state')} name='status'>
+                <Radio.Group
+                  value={this.model.status}
+                  onUpdate:value={this.updateStatus}
+                >
+                  <Radio value={0}>{this.t('user_manage.enable')}</Radio>
+                  <Radio value={1}>{this.t('user_manage.disable')}</Radio>
+                </Radio.Group>
+              </FormItem>
+            </Form>
           )
         }}
       </Modal>

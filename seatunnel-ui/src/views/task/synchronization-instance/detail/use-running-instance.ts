@@ -34,39 +34,48 @@ export function useRunningInstance() {
     variables.columns = [
       {
         title: t('project.synchronization_instance.pipeline_id'),
+        dataIndex: 'pipelineId',
         key: 'pipelineId'
       },
       {
         title: t('project.synchronization_instance.source'),
+        dataIndex: 'sourceTableNames',
         key: 'sourceTableNames'
       },
       {
         title: t('project.synchronization_instance.read_rate'),
+        dataIndex: 'readQps',
         key: 'readQps'
       },
       {
         title: t('project.synchronization_instance.amount_of_data_read'),
+        dataIndex: 'readRowCount',
         key: 'readRowCount'
       },
       {
         title: t('project.synchronization_instance.delay_of_data'),
+        dataIndex: 'recordDelay',
         key: 'recordDelay',
-        render: (row: any) => row.recordDelay / 1000
+        customRender: ({ record }: any) => record.recordDelay / 1000
       },
       {
         title: t('project.synchronization_instance.sink'),
+        dataIndex: 'sinkTableNames',
         key: 'sinkTableNames'
       },
       {
         title: t('project.synchronization_instance.processing_rate'),
+        dataIndex: 'writeQps',
         key: 'writeQps'
       },
       {
         title: t('project.synchronization_instance.amount_of_data_written'),
+        dataIndex: 'writeRowCount',
         key: 'writeRowCount'
       },
       {
         title: t('project.synchronization_instance.state'),
+        dataIndex: 'status',
         key: 'status'
       }
     ]

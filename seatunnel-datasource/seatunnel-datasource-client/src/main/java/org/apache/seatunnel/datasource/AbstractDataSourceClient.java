@@ -49,6 +49,7 @@ import static com.google.common.base.Preconditions.checkNotNull;
 @Slf4j
 public abstract class AbstractDataSourceClient implements DataSourceService {
     private static final String ST_WEB_BASEDIR_PATH = "ST_WEB_BASEDIR_PATH";
+    private static volatile File pluginDirectory;
     //    private ClassLoader datasourceClassLoader; // thradlocal
     private ThreadLocal<ClassLoader> datasourceClassLoader = new ThreadLocal<>();
 
@@ -65,10 +66,10 @@ public abstract class AbstractDataSourceClient implements DataSourceService {
     protected AbstractDataSourceClient() {
         AtomicInteger dataSourceIndex = new AtomicInteger();
         for (String pluginName : DatasourceLoadConfig.pluginSet) {
-            log.info("plugin set : " + pluginName);
+            log.debug("plugin set : " + pluginName);
             ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
             if (DatasourceLoadConfig.classLoaderChannel.get(pluginName.toUpperCase()) != null) {
-                log.info(pluginName + " is exist");
+                log.debug(pluginName + " is exist");
                 continue;
             }
             Thread.currentThread().setContextClassLoader(getCustomClassloader(pluginName));
@@ -81,7 +82,7 @@ public abstract class AbstractDataSourceClient implements DataSourceService {
                                 Thread.currentThread().getContextClassLoader());
                 DataSourceFactory factory =
                         (DataSourceFactory) clazz.getDeclaredConstructor().newInstance();
-                log.info("factory : " + factory);
+                log.debug("factory : " + factory);
                 Set<DataSourcePluginInfo> dataSourcePluginInfos = factory.supportedDataSources();
                 dataSourcePluginInfos.forEach(
                         dataSourceInfo -> {
@@ -90,11 +91,11 @@ public abstract class AbstractDataSourceClient implements DataSourceService {
                             supportedDataSourceIndex.put(
                                     dataSourceInfo.getName().toUpperCase(), dataSourceIndex.get());
                             supportedDataSources.add(dataSourceInfo);
-                            log.info("factory : " + dataSourceInfo);
+                            log.debug("factory : " + dataSourceInfo);
                         });
                 DatasourceLoadConfig.classLoaderChannel.put(
                         pluginName.toUpperCase(), factory.createChannel());
-                log.info(
+                log.debug(
                         DatasourceLoadConfig.classLoaderChannel
                                 .get(pluginName.toUpperCase())
                                 .toString());
@@ -220,15 +221,48 @@ public abstract class AbstractDataSourceClient implements DataSourceService {
         return tableSyncMaxValue;
     }
 
-    private ClassLoader getCustomClassloader(String pluginName) {
-        String getenv =
-                System.getenv(ST_WEB_BASEDIR_PATH) == null
-                        ? System.getProperty(ST_WEB_BASEDIR_PATH)
-                        : System.getenv(ST_WEB_BASEDIR_PATH);
-        log.info("ST_WEB_BASEDIR_PATH is : " + getenv);
-        String libPath = StringUtils.isEmpty(getenv) ? "/datasource" : (getenv + "/datasource");
+    private static File resolvePluginDirectory() {
+        File resolved = pluginDirectory;
+        if (resolved != null) {
+            return resolved;
+        }
+        List<File> candidates = new ArrayList<>();
+        String configured = System.getenv(ST_WEB_BASEDIR_PATH);
+        if (StringUtils.isEmpty(configured)) {
+            configured = System.getProperty(ST_WEB_BASEDIR_PATH);
+        }
+        if (StringUtils.isEmpty(configured)) {
+            configured = System.getenv("SEATUNNEL_HOME");
+        }
+        if (StringUtils.isNotEmpty(configured)) {
+            candidates.add(new File(configured, "datasource"));
+        }
+        String workingDir = System.getProperty("user.dir");
+        if (StringUtils.isNotEmpty(workingDir)) {
+            candidates.add(new File(workingDir, "datasource"));
+            candidates.add(new File(workingDir, "run/datasource"));
+        }
+        for (File candidate : candidates) {
+            if (candidate.isDirectory()) {
+                resolved = candidate;
+                break;
+            }
+        }
+        if (resolved == null) {
+            resolved = candidates.isEmpty() ? new File("/datasource") : candidates.get(0);
+            log.warn(
+                    "未找到数据源插件目录，已尝试 {}；只有随客户端一起打包的插件可用，"
+                            + "请设置 ST_WEB_BASEDIR_PATH 指向包含 datasource/ 的目录",
+                    candidates);
+        } else {
+            log.info("数据源插件目录: {}", resolved.getAbsolutePath());
+        }
+        pluginDirectory = resolved;
+        return resolved;
+    }
 
-        File jarDirectory = new File(libPath);
+    private ClassLoader getCustomClassloader(String pluginName) {
+        File jarDirectory = resolvePluginDirectory();
         File[] jarFiles =
                 jarDirectory.listFiles(
                         (dir, name) -> {
@@ -246,8 +280,8 @@ public abstract class AbstractDataSourceClient implements DataSourceService {
                             }
                         });
 
-        log.info("jar file length :" + (jarFiles == null ? 0 : jarFiles.length));
-        log.info(
+        log.debug("jar file length :" + (jarFiles == null ? 0 : jarFiles.length));
+        log.debug(
                 "jar file name :"
                         + (jarFiles == null
                                 ? 0
@@ -274,24 +308,24 @@ public abstract class AbstractDataSourceClient implements DataSourceService {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        log.info("custom loader is:" + customClassLoader);
+        log.debug("custom loader is:" + customClassLoader);
         return customClassLoader;
     }
 
     private void updateClassLoader(String pluginName) {
-        log.info("update class loader");
+        log.debug("update class loader");
         datasourceClassLoader.set(Thread.currentThread().getContextClassLoader());
         ClassLoader customClassLoader = getCustomClassloader(pluginName);
         Thread.currentThread().setContextClassLoader(customClassLoader);
-        log.info(customClassLoader.toString());
+        log.debug(customClassLoader.toString());
     }
 
     private void classLoaderRestore() {
         try {
-            log.info("close class loader");
+            log.debug("close class loader");
             Thread.currentThread().setContextClassLoader(datasourceClassLoader.get());
         } catch (Exception e) {
-            log.info("loader catch");
+            log.debug("loader catch");
         }
     }
 

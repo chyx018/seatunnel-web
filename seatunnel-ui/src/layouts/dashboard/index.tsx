@@ -18,14 +18,11 @@
 import { defineComponent, watch, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Layout, LayoutHeader, LayoutContent } from 'ant-design-vue'
-import { useMessage } from 'naive-ui'
 import Header from './header'
 import Sidebar from './sidebar'
 
 const Dashboard = defineComponent({
   setup() {
-    // 未迁移页面仍按 naive-ui 的 message 语义调用 window.$message
-    window.$message = useMessage()
     const route = useRoute()
     const showSide = ref(false)
 

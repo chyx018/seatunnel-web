@@ -15,11 +15,18 @@
  * limitations under the License.
  */
 
-import type { SelectOption } from 'naive-ui'
+import type { TableColumnType, TableColumnsType } from 'ant-design-vue'
 
 export type NodeType = 'source' | 'sink' | 'transform'
 export type OptionType = 'datasource' | 'database' | 'table'
-export type { TableColumns } from 'naive-ui/es/data-table/src/interface'
+export type TableColumn = TableColumnType<any>
+export type TableColumns = TableColumnsType<any>
+
+export interface SelectOption {
+  label: string
+  value: string | number
+  [key: string]: any
+}
 export interface ModelRecord {
   format: string
   comment: string

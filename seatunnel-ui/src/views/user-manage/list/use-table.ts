@@ -17,18 +17,20 @@
 
 import { reactive, ref, h } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NSpace, NButton, NTooltip } from 'naive-ui'
+import { Button, Space } from 'ant-design-vue'
 import { userList, userDelete, userEnable, userDisable } from '@/service/user'
-import { getTableColumn } from '@/common/table'
 import type { ResponseTable } from '@/service/types'
 import type { UserDetail } from '@/service/user/types'
 import { useUserStore } from '@/store/user'
+import { useSettingStore } from '@/store/setting'
+import type { TableColumnsType } from 'ant-design-vue'
 
 export function useTable() {
   const { t } = useI18n()
   const userStore = useUserStore()
+  const settingStore = useSettingStore()
   const state = reactive({
-    columns: [],
+    columns: [] as TableColumnsType,
     tableData: [],
     pageNo: ref(1),
     pageSize: ref(10),
@@ -41,32 +43,57 @@ export function useTable() {
   })
 
   const createColumns = (state: any) => {
-    state.columns = [
-      ...getTableColumn([{ key: 'id', title: t('user_manage.id') }]),
+    const columns: TableColumnsType = []
+
+    // 与 @/common/table 的 getTableColumn 行为保持一致（该文件仍是 naive 列格式）
+    if (settingStore.getSequenceColumn) {
+      columns.push({
+        title: '#',
+        key: 'index',
+        width: 50,
+        customRender: ({ index }) => index + 1
+      })
+    }
+
+    if (settingStore.getDataUniqueValue) {
+      columns.push({
+        title: t('user_manage.id'),
+        dataIndex: 'id',
+        key: 'id'
+      })
+    }
+
+    columns.push(
       {
         title: t('user_manage.username'),
+        dataIndex: 'name',
         key: 'name'
       },
       {
         title: t('user_manage.create_time'),
+        dataIndex: 'createTime',
         key: 'createTime'
       },
       {
         title: t('user_manage.update_time'),
+        dataIndex: 'updateTime',
         key: 'updateTime'
       },
       {
         title: t('user_manage.operation'),
         key: 'operation',
-        render: (row: UserDetail) => {
+        customRender: ({ record }) => {
+          const row = record as UserDetail
           const currentUser = userStore.getUserInfo as UserDetail
-          const isCurrentUser = Boolean(currentUser?.id && row?.id && currentUser.id === row.id)
+          const isCurrentUser = Boolean(
+            currentUser?.id && row?.id && currentUser.id === row.id
+          )
 
-          return h(NSpace, null, {
+          return h(Space, null, {
             default: () => [
               h(
-                NButton,
-                { text: true, onClick: () => handleStatus(row) },
+                Button,
+                { type: 'link', onClick: () => handleStatus(row) },
                 {
                   default: () =>
                     row.status === 1
@@ -75,14 +102,14 @@ export function useTable() {
                 }
               ),
               h(
-                NButton,
-                { text: true, onClick: () => handleEdit(row) },
+                Button,
+                { type: 'link', onClick: () => handleEdit(row) },
                 { default: () => t('user_manage.edit') }
               ),
               h(
-                NButton,
+                Button,
                 {
-                  text: true,
+                  type: 'link',
                   disabled: isCurrentUser,
                   onClick: () => handleDelete(row)
                 },
@@ -94,7 +121,9 @@ export function useTable() {
           })
         }
       }
-    ]
+    )
+
+    state.columns = columns
   }
 
   const handleStatus = (row: UserDetail) => {

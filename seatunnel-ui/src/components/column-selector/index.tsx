@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { NButton, NCheckboxGroup, NDropdown } from 'naive-ui'
+import { Button, Checkbox, Popover } from 'ant-design-vue'
 import { defineComponent, PropType, ref, watch } from 'vue'
 import {
   filterColumns,
@@ -42,9 +42,7 @@ export default defineComponent({
   emits: ['changeOptions'],
   setup(props, ctx) {
     const selector = ref([]) as any
-    const ff = ref(null)
     const { t } = useI18n()
-    const showDropdown = ref(false)
     const columns = ref<(string | number)[] | null>(null)
     const localColumn = getColumns(props.tableKey)
     const storeColumn = ref<(string | number)[] | null>(null)
@@ -117,8 +115,6 @@ export default defineComponent({
 
     return {
       selector,
-      ff,
-      showDropdown,
       handleClick,
       columns,
       handleUpdateValue,
@@ -128,16 +124,25 @@ export default defineComponent({
   render() {
     const { t } = this
     return (
-      <div>
-        <NCheckboxGroup
-          v-model:value={this.columns}
-          onUpdate:value={this.handleUpdateValue}
-        >
-          <NDropdown options={this.selector} onUpdateShow={this.handleClick}>
-            <NButton class={'column-style'}>{t('project.column')}</NButton>
-          </NDropdown>
-        </NCheckboxGroup>
-      </div>
+      <Popover
+        trigger='click'
+        onOpenChange={this.handleClick}
+        content={
+          <Checkbox.Group
+            value={(this.columns || []) as any}
+            onChange={this.handleUpdateValue}
+            style={{ display: 'flex', flexDirection: 'column' }}
+          >
+            {this.selector.map((option: any) => (
+              <Checkbox class='checkbox' value={option.value}>
+                {option.label}
+              </Checkbox>
+            ))}
+          </Checkbox.Group>
+        }
+      >
+        <Button class='column-style'>{t('project.column')}</Button>
+      </Popover>
     )
   }
 })

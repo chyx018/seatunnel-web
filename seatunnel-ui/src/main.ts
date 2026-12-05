@@ -27,14 +27,9 @@ import utils from '@/utils'
 import './index.css'
 import './assets/styles/default.scss'
 
-const meta = document.createElement('meta')
-meta.name = 'naive-ui-style'
-document.head.appendChild(meta)
-
 const app = createApp(App)
 const pinia = createPinia()
 
-// 迁移期：全局消息先切到 Ant Design Vue，其余页面仍可使用 naive-ui 的 useMessage
 ;(window as any).$message = message
 
 pinia.use(piniaPluginPersistedstate)

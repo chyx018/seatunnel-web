@@ -16,24 +16,16 @@
  */
 
 import { h, VNode } from 'vue'
-import {
-  NSpace,
-  NTooltip,
-  NButton,
-  NIcon,
-  NPopconfirm,
-  ButtonProps,
-  NSwitch
-} from 'naive-ui'
-import { DeleteOutlined } from '@vicons/antd'
+import { Button, Popconfirm, Space, Switch, Tooltip } from 'ant-design-vue'
+import { DeleteOutlined } from '@ant-design/icons-vue'
 import { COLUMN_WIDTH_CONFIG } from '@/common/column-width-config'
-
+import type { TableColumnType } from 'ant-design-vue'
 
 export const useTableOperation = (
   params: {
     title: string
     key: string
-    preRender?: (rowData: any, buttonVnodes: VNode[], index: number) => any
+    preRender?: (record: any, buttonVnodes: VNode[], index: number) => any
     width?: number
     noPermission?: boolean
     itemNum?: number
@@ -42,145 +34,146 @@ export const useTableOperation = (
       isAuth?: boolean
       isSwitch?: boolean
       isCustom?: boolean
-      isHidden?: (rowData: any) => boolean
+      isHidden?: (record: any) => boolean
       negativeText?: string
       positiveText?: string
       popTips?: string
-      text: string | ((rowData: any) => string)
-      icon?: VNode | ((rowData: any) => VNode)
+      text: string | ((record: any) => string)
+      icon?: VNode | ((record: any) => VNode)
       auth?: any
-      // accessType?: accessTypeKey
-      disabled?: boolean | ((rowData: any) => boolean)
+      disabled?: boolean | ((record: any) => boolean)
       class?: string
       value?: string | number | boolean | undefined
       checkedValue?: string | boolean | number
       uncheckedValue?: string | boolean | number
-      onPositiveClick?: (rowData: any, index: number) => void
-      onClick?: (rowData: any) => void
-      onUpdateValue?: (value: any, rowData: any) => void
-      customFunc?: (rowData: any) => VNode,
+      onPositiveClick?: (record: any, index: number) => void
+      onClick?: (record: any) => void
+      onUpdateValue?: (value: any, record: any) => void
+      customFunc?: (record: any) => VNode
       show?: any
     }[]
-  },
-) => {
-
-  const getButtonVnodes = (rowData: any, index: number) => {
-    // const showPopover = ref(false)
+  }
+): TableColumnType<any> => {
+  const getButtonVnodes = (record: any, index: number) => {
     return params.buttons
-      .filter((button) => !(button.isHidden && button.isHidden(rowData)))
+      .filter((button) => !(button.isHidden && button.isHidden(record)))
       .map((button) => {
         const mergedDisabled =
           typeof button.disabled === 'function'
-            ? button.disabled(rowData) || rowData.isEdit === false
-            : !!button.disabled || rowData.isEdit === false
+            ? button.disabled(record) || record.isEdit === false
+            : !!button.disabled || record.isEdit === false
 
         const buttonIcon =
-          typeof button.icon === 'function' ? button.icon(rowData) : button.icon
+          typeof button.icon === 'function' ? button.icon(record) : button.icon
 
         const buttonText =
-          typeof button.text === 'function' ? button.text(rowData) : button.text
+          typeof button.text === 'function' ? button.text(record) : button.text
 
-        const commonProps = {
+        const commonProps: any = {
           disabled: mergedDisabled,
-          tag: 'div',
-          circle: true,
+          shape: 'circle',
           size: 'small',
           class: button.class
-        } as ButtonProps
-        if (button.isDelete) {
-          return h(NTooltip, null, {
-            trigger: () =>
-              h(
-                NPopconfirm,
-                {
-                  onPositiveClick: () =>
-                    button.onPositiveClick
-                      ? void button.onPositiveClick(rowData, index)
-                      : () => {},
-                  negativeText: button.negativeText,
-                  positiveText: button.positiveText
-                },
-                {
-                  trigger: () =>
-                    h(
-                      NButton,
-                      {
-                        ...commonProps,
-                        type: 'error'
-                      },
-                      {
-                        default: () =>
-                          h(NIcon, null, {
-                            default: () => button.icon || h(DeleteOutlined)
-                          })
-                      }
-                    ),
-                  default: () => button.popTips
-                }
-              ),
-            default: () => buttonText
-          })
         }
+
+        if (button.isDelete) {
+          // Tooltip 必须包在 Popconfirm 外面：Popconfirm 的触发器要直接拿到 onClick，
+          // 中间再套一层 Tooltip 会让事件传不到按钮上
+          return h(
+            Tooltip,
+            { title: buttonText },
+            {
+              default: () =>
+                h(
+                  Popconfirm,
+                  {
+                    title: button.popTips,
+                    okText: button.positiveText,
+                    cancelText: button.negativeText,
+                    onConfirm: () =>
+                      button.onPositiveClick &&
+                      button.onPositiveClick(record, index)
+                  },
+                  {
+                    default: () =>
+                      h(Button, {
+                        ...commonProps,
+                        danger: true,
+                        icon: buttonIcon || h(DeleteOutlined)
+                      })
+                  }
+                )
+            }
+          )
+        }
+
         if (button.isAuth) {
           return h(button.auth, {
             ...commonProps,
-            row: rowData,
-            // accessType: button.accessType
+            row: record
           })
-        }
-        if (button.isSwitch) {
-          return h(NTooltip, null, {
-            trigger: () =>
-            h(NSwitch, {
-              value: rowData.status,
-              checkedValue: button.checkedValue,
-              uncheckedValue: button.uncheckedValue,
-              onUpdateValue: (value) =>
-                button.onUpdateValue
-                  ? void button.onUpdateValue(value, rowData)
-                  : () => {}
-            }),
-            default: () => buttonText
-          })
-        }
-        if (button.isCustom && button.customFunc) {
-          const { customFunc } = button
-          return customFunc(rowData)
         }
 
-        // show btn
-        const show = typeof button.show === 'function' ? button.show.call(this, rowData) : button.show === undefined ? true : !!button.show
-        return  show ? h(NTooltip, null, {
-          trigger: () =>
-          h(
-            NButton,
+        if (button.isSwitch) {
+          return h(
+            Tooltip,
+            { title: buttonText },
             {
-              ...commonProps,
-              type: 'info',
-              onClick: () =>
-                button.onClick ? void button.onClick(rowData) : () => {}
-            },
-            {
-              default: () => h(NIcon, null, { default: () => buttonIcon })
+              default: () =>
+                h(Switch, {
+                  disabled: mergedDisabled,
+                  checked: record.status === button.checkedValue,
+                  onChange: (checked: boolean) =>
+                    button.onUpdateValue &&
+                    button.onUpdateValue(
+                      checked ? button.checkedValue : button.uncheckedValue,
+                      record
+                    )
+                })
             }
-          ),
-          default: () => buttonText
-        }) : h('')
+          )
+        }
+
+        if (button.isCustom && button.customFunc) {
+          return button.customFunc(record)
+        }
+
+        const show =
+          typeof button.show === 'function'
+            ? button.show(record)
+            : button.show === undefined
+            ? true
+            : !!button.show
+
+        return show
+          ? h(
+              Tooltip,
+              { title: buttonText },
+              {
+                default: () =>
+                  h(Button, {
+                    ...commonProps,
+                    type: 'primary',
+                    icon: buttonIcon,
+                    onClick: () => button.onClick && button.onClick(record)
+                  })
+              }
+            )
+          : null
       })
+      .filter(Boolean) as VNode[]
   }
 
   return {
     title: params.title,
     key: params.key,
     ...COLUMN_WIDTH_CONFIG['operation'](params.itemNum as any),
-    render: (rowData: any, index: number) => {
-      const buttonVnodes = getButtonVnodes(rowData, index)
+    customRender: ({ record, index }) => {
+      const buttonVnodes = getButtonVnodes(record, index)
       const result =
-        params.preRender && params.preRender(rowData, buttonVnodes, index)
-      return result === void 0
-        ? h(NSpace, null, {
-            default: () => buttonVnodes
-          })
+        params.preRender && params.preRender(record, buttonVnodes, index)
+      return result === undefined
+        ? h(Space, null, { default: () => buttonVnodes })
         : result
     }
   }

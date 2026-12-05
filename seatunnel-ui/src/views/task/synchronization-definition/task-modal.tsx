@@ -17,7 +17,7 @@
 
 import { defineComponent, PropType, toRefs, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NForm, NFormItem, NInput, NRadioGroup, NRadio, NSpace } from 'naive-ui'
+import { Form, FormItem, Input, Radio, RadioGroup, Space } from 'ant-design-vue'
 import { useTaskModal } from './use-task-modal'
 import Modal from '@/components/modal'
 
@@ -38,7 +38,10 @@ const TaskModal = defineComponent({
   emits: ['cancelModal', 'confirmModal'],
   setup(props, ctx) {
     const { t } = useI18n()
-    const { variables, handleValidate } = useTaskModal(props, ctx)
+    const { variables, taskModalFormRef, handleValidate } = useTaskModal(
+      props,
+      ctx
+    )
     const synchronizationForm: any = ref(null)
 
     const cancelModal = () => {
@@ -59,12 +62,13 @@ const TaskModal = defineComponent({
 
     const getNextStep = () => {
       if (synchronizationForm.value) {
-        synchronizationForm.value.validate(async (valid: any) => {
-          if (!valid) {
+        synchronizationForm.value
+          .validate()
+          .then(() => {
             variables.model.name = ''
             variables.model.description = ''
-          }
-        })
+          })
+          .catch(() => {})
       }
     }
 
@@ -76,6 +80,7 @@ const TaskModal = defineComponent({
       preCancle,
       getNextStep,
       synchronizationForm,
+      taskModalFormRef
     }
   },
   render() {
@@ -96,56 +101,69 @@ const TaskModal = defineComponent({
           onConfirm={this.confirmModal}
           confirmLoading={this.saving}
         >
-          <NForm model={this.model} rules={this.rules} ref='taskModalFormRef'>
-            <NFormItem
+          <Form
+            model={this.model}
+            rules={this.rules}
+            ref='taskModalFormRef'
+          >
+            <FormItem
               label={this.t(
                 'project.synchronization_definition.synchronization_task_name'
               )}
-              path='name'
+              name='name'
             >
-              <NInput
-                clearable
-                v-model={[this.model.name, 'value']}
+              <Input
+                allowClear
+                value={this.model.name}
+                onUpdate:value={(value: string) => (this.model.name = value)}
                 placeholder={this.t(
                   'project.synchronization_definition.task_name_tips'
                 )}
               />
-            </NFormItem>
-            <NFormItem
+            </FormItem>
+            <FormItem
               label={this.t('project.synchronization_definition.task_describe')}
-              path='description'
+              name='description'
             >
-              <NInput
-                clearable
-                v-model={[this.model.description, 'value']}
+              <Input
+                allowClear
+                value={this.model.description}
+                onUpdate:value={(value: string) =>
+                  (this.model.description = value)
+                }
                 placeholder={this.t(
                   'project.synchronization_definition.task_describe_tips'
                 )}
                 maxlength={50}
               />
-            </NFormItem>
-            <NFormItem
+            </FormItem>
+            <FormItem
               label={this.t(
                 'project.synchronization_definition.business_model'
               )}
-              path='businessModel'
+              name='jobType'
             >
-              <NRadioGroup v-model={[this.model.jobType, 'value']}>
-                <NSpace>
-                  <NRadio key='wholeLibrarySync' value='DATA_REPLICA'>
+              <RadioGroup
+                value={this.model.jobType}
+                onChange={(event: any) =>
+                  (this.model.jobType = event.target.value)
+                }
+              >
+                <Space>
+                  <Radio key='wholeLibrarySync' value='DATA_REPLICA'>
                     {this.t(
                       'project.synchronization_definition.whole_library_sync'
                     )}
-                  </NRadio>
-                  <NRadio key='dataIntegration' value='DATA_INTEGRATION'>
+                  </Radio>
+                  <Radio key='dataIntegration' value='DATA_INTEGRATION'>
                     {this.t(
                       'project.synchronization_definition.data_integration'
                     )}
-                  </NRadio>
-                </NSpace>
-              </NRadioGroup>
-            </NFormItem>
-          </NForm>
+                  </Radio>
+                </Space>
+              </RadioGroup>
+            </FormItem>
+          </Form>
         </Modal>
       </template>
     )

@@ -16,10 +16,7 @@
  */
 
 import { isNumber, sumBy } from 'lodash'
-import type {
-  TableColumns,
-  CommonColumnInfo
-} from 'naive-ui/es/data-table/src/interface'
+import type { TableColumnType, TableColumnsType } from 'ant-design-vue'
 
 export const COLUMN_WIDTH_CONFIG = {
   selection: {
@@ -30,9 +27,7 @@ export const COLUMN_WIDTH_CONFIG = {
   },
   name: {
     width: 180,
-    ellipsis: {
-      tooltip: true
-    }
+    ellipsis: true
   },
   link_name: {
     width: 180
@@ -61,30 +56,24 @@ export const COLUMN_WIDTH_CONFIG = {
   projectName: {
     minWidth: 100
   },
-  operation: (number: number): CommonColumnInfo => ({
+  operation: (number: number): TableColumnType<any> => ({
     fixed: 'right',
     width: Math.max(28 * number + 12 * (number - 1) + 24, 100)
   }),
   processDefinitionName: {
     width: 120,
-    ellipsis: {
-      tooltip: true
-    }
+    ellipsis: true
   },
   userName: {
     width: 120,
-    ellipsis: {
-      tooltip: true
-    }
+    ellipsis: true
   },
   ruleType: {
     width: 120
   },
   note: {
     width: 180,
-    ellipsis: {
-      tooltip: true
-    }
+    ellipsis: true
   },
   dryRun: {
     width: 140
@@ -97,9 +86,7 @@ export const COLUMN_WIDTH_CONFIG = {
   },
   yesOrNo: {
     width: 100,
-    ellipsis: {
-      tooltip: true
-    }
+    ellipsis: true
   },
   size: {
     width: 100
@@ -118,13 +105,11 @@ export const COLUMN_WIDTH_CONFIG = {
   },
   description: {
     width: 180,
-    ellipsis: {
-      tooltip: true
-    }
+    ellipsis: true
   }
 }
 
-export const calculateTableWidth = (columns: TableColumns) =>
+export const calculateTableWidth = (columns: TableColumnsType) =>
   sumBy(columns, (column) => (isNumber(column.width) ? column.width : 0))
 
 export const DefaultTableWidth = 1800

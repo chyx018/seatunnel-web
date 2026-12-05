@@ -110,8 +110,8 @@ export function useNodeModel(
         outputTableWidth: number
         outputTableData: ModelRecord[]
       }
-    state.inputColumns = inputColumns
-    state.outputColumns = outputColumns
+    state.inputColumns = inputColumns as any
+    state.outputColumns = outputColumns as any
     state.inputTableWidth = inputTableWidth
     state.outputTableWidth = outputTableWidth
   }

@@ -26,7 +26,7 @@ import {
 } from '@/service/sync-task-definition'
 import { useRoute, useRouter } from 'vue-router'
 import { useSynchronizationDefinitionStore } from '@/store/synchronization-definition'
-import { useMessage } from 'naive-ui'
+import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import _ from 'lodash'
 import type { InputPlugin, InputEdge } from './types'
@@ -34,7 +34,6 @@ import type { InputPlugin, InputEdge } from './types'
 export const useDagDetail = () => {
   const route = useRoute()
   const router = useRouter()
-  const message = useMessage()
   const { t } = useI18n()
   const dagStore = useSynchronizationDefinitionStore()
   const state = reactive({
@@ -74,22 +73,22 @@ export const useDagDetail = () => {
               checkedNodesAndEdges.map((pc: any) => {
                 if (pc && pn.pluginId === pc.pluginId) {
                   if (pc.databases.length > 0) {
-                    message.warning(
-                      `(${pc.name}-${
+                    message.warning({
+                      content: `(${pc.name}-${
                         pc.pluginId
                       })[${pc.databases.toString()}] ${t(
                         'project.synchronization_definition.database_exception_message'
                       )}`,
-                      { closable: true, duration: 0 }
-                    )
+                      duration: 0
+                    })
                   }
                   if (pc.tables.length > 0) {
-                    message.warning(
-                      `(${pc.name}-${pc.pluginId})[${pc.tables.toString()}] ${t(
+                    message.warning({
+                      content: `(${pc.name}-${pc.pluginId})[${pc.tables.toString()}] ${t(
                         'project.synchronization_definition.table_exception_message'
                       )}`,
-                      { closable: true, duration: 0 }
-                    )
+                      duration: 0
+                    })
                   }
                   _.pullAll(pn.tableOption.databases, pc.databases)
                   _.pullAll(pn.tableOption.tables, pc.tables)
@@ -140,8 +139,8 @@ export const useDagDetail = () => {
         node.getData().schemaError = result.schemaError
         graph.resetCells(graph.getCells())
 
-        window.$message.error(JSON.stringify(result.schemaError || ''), {
-          closable: true,
+        window.$message.error({
+          content: JSON.stringify(result.schemaError || ''),
           duration: 0
         })
       } else {

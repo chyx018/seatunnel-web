@@ -12,7 +12,7 @@
 | 上游仓库 | `https://github.com/apache/seatunnel-web.git` |
 | Fork 仓库 | `https://github.com/chyx018/seatunnel-web.git` |
 | 对比基线 | `b85d52b` — `chore: fork apache/seatunnel-web main (baseline, read-only reference)`，2026-12-03，取自上游 `main`，版本 `1.0.3-SNAPSHOT` |
-| 当前分支 | `dev/engine-rest-v2` |
+| 当前分支 | `dev/engine-rest-v2`（发版分支 `branch-3.1`，tag `3.1.0-rc01`） |
 | 初版迁移 HEAD | `3c09a41` — `docs: record plan B runtime verification`，2026-12-04（12 个提交，93 个文件，+2409 / −791） |
 | 本轮限制修复 | `cb2e1ee` — `fix(engine): support DAG, metrics and savepoint restore on 3.1 REST`（8 个代码/构建文件，+318 / −248） |
 | 当前文档提交 | 本文档所在提交（更新限制修复记录与 README） |
@@ -37,7 +37,7 @@ git log --reverse --stat b85d52b..HEAD
 | 连接器元数据 | 扫描本机插件目录、反射 2.3.11 `OptionRule` | **从引擎 `GET /option-rules` 拉取并还原** | `22b099a` |
 | API 文档 | springfox / Swagger 2 | **移除**（Boot 3 不兼容），仅保留 `swagger-annotations` | `e1e899b` |
 | 依赖体积 | fat jar 约 170.4 MB | **约 86.9 MB**（多轮瘦身） | `3accb41`、`a9f31f9`、`85477cd` |
-| 前端 | Vue 3.2 + naive-ui + @antv/x6 | **迁移已开始：Vue 3.5 + Vite 6 + Ant Design Vue；登录页、布局层（App/页头/侧栏/用户下拉）、数据源列表与新建/编辑页、共享动态表单、DAG 节点配置与任务设置、虚拟表第二步已迁移，其余页面暂留 naive-ui** | 本轮 |
+| 前端 | Vue 3.2 + naive-ui + @antv/x6 | **已全部迁移：Vue 3.5 + Vite 6 + Ant Design Vue，所有页面、共享组件与 hooks 均已切换，`naive-ui` / `@vicons/antd` 依赖已移除；@antv/x6 画布保留** | 本轮 |
 | 镜像 / 分发包 | JDK 8 基础镜像、上游 assembly | **JDK 17 镜像已用 Kiri 构建/运行验证；安装包已解压启动验证** | 本轮修复 |
 
 ## 3. 各项修改详解
@@ -151,7 +151,7 @@ DAG 与指标同步适配：
 | `spring-boot-starter-test` 从 `provided` 改为 `test` | 测试库不再打进 fat jar（约 13.6 MB） |
 | `seatunnel-datasource-client` 保留 shade 但排除运行时不用的依赖 | 客户端 35.7 MB → 13.15 MB |
 
-实测可执行 fat jar `seatunnel-app-1.0.3-SNAPSHOT-exec.jar`：**170.4 MB → 109.5 MB → 86.9 MB**。方案 B 产物验证无 `NoClassDefFoundError` / `NoSuchMethodError`。
+实测可执行 fat jar `seatunnel-app-3.1.0-SNAPSHOT-exec.jar`：**170.4 MB → 109.5 MB → 86.9 MB**。方案 B 产物验证无 `NoClassDefFoundError` / `NoSuchMethodError`。
 
 ### 3.6 配置与默认值调整（`e1e899b`、`45e6b18`）
 
@@ -191,13 +191,14 @@ DAG 与指标同步适配：
 | JDK | **17+**（编译与运行） |
 | SeaTunnel Engine | **3.1.0**，HTTP API 可达；默认 `http://localhost:8090`，用 `SEATUNNEL_ENGINE_BASE_URL` 覆盖 |
 | 元数据库 | H2（内存，免安装）、PostgreSQL 16（`pg` profile）或 MySQL 8（默认 profile） |
-| 前端 | Node.js 20+（Vite 6）；登录页、布局层、数据源列表/新建/编辑、共享动态表单、DAG 节点配置与任务设置、虚拟表第二步已切 Ant Design Vue，其余页面仍为 naive-ui，命令与基线一致 |
+| 前端 | Node.js 20+（Vite 6）；全部页面已切 Ant Design Vue，命令与基线一致 |
 
 ### 5.2 启动方式的变化
 
 - **不再需要**与引擎同机、同安装路径，也**不再需要** `hazelcast-client.yaml` 和 Zeta Client 节点。
 - 作业提交走 `POST /submit-job/upload`，状态读取走 `GET /job-info/{id}`。
-- 数据源插件仍是本地加载：`${ST_WEB_BASEDIR_PATH}/datasource/*.jar`，这部分不能走 REST。
+- 数据源插件仍是本地加载：`${ST_WEB_BASEDIR_PATH}/datasource/*.jar`，这部分不能走 REST；
+  未设置该变量时依次回退到 `SEATUNNEL_HOME`、`user.dir/datasource`、`user.dir/run/datasource`。
 - `plugin-mapping.properties` 已内置，无需再从引擎目录复制。
 - 新增环境变量：`SEATUNNEL_ENGINE_BASE_URL`、`JWT_SECRET`、`SEATUNNEL_DB_URL`、`SEATUNNEL_DB_USER`、`SEATUNNEL_DB_PASSWORD`。
 
@@ -230,7 +231,7 @@ DAG 与指标同步适配：
 | 项 | 现状 | 说明 |
 |---|---|---|
 | 连接器表单完整性 | 部分解决 | 已支持从 `connectors/` 反射枚举；没有对应 jar 的 3.1 新连接器仍会退化为文本，`valueConstraints` 不做前端校验 |
-| 前端 | 迁移中 | 登录页、布局层、数据源列表/新建/编辑、共享动态表单与 DAG 节点配置/任务设置、虚拟表第二步已切 Ant Design Vue；任务列表/实例、指标、用户管理、虚拟表其余步骤仍使用 naive-ui，按功能域继续替换（MIGRATION P5） |
+| 前端 | 已完成 | 全部页面、共享组件与 hooks 已切 Ant Design Vue，`naive-ui` / `@vicons/antd` 已移除；`pnpm-lock.yaml` 尚未重新生成（MIGRATION P5） |
 | 分发包内容 | 已验证启动 | zip/tar.gz 已解压并以 H2 profile 启动验证；连接器 jar 需按要求放入 `connectors/` |
 | 测试代码 | 仅编译 | `@LocalServerPort` 与 `javax.annotation.Nullable` 已修复，`mvn test-compile` 通过；打包与 CI 仍跳过测试执行（依赖外部服务） |
 

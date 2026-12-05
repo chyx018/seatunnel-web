@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 import { defineComponent, PropType, renderSlot } from 'vue'
-import { NButton } from 'naive-ui'
+import { Button } from 'ant-design-vue'
 import styles from './index.module.scss'
 
 const props = {
@@ -23,9 +23,8 @@ const props = {
     type: Boolean,
     default: false
   },
-  iconPlacement: {
-    type: String as PropType<'left' | 'right'>,
-    default: 'left'
+  href: {
+    type: String as PropType<string>
   }
 }
 
@@ -38,18 +37,18 @@ const ButtonLink = defineComponent({
       emit('click', ev)
     }
     return () => (
-      <NButton
-        {...props}
+      <Button
+        type='link'
+        href={props.href}
+        disabled={props.disabled}
         onClick={onClick}
-        text
         class={styles['button-link']}
-        tag='a'
       >
         {{
           default: () => renderSlot(slots, 'default'),
           icon: () => renderSlot(slots, 'icon')
         }}
-      </NButton>
+      </Button>
     )
   }
 })

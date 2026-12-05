@@ -17,9 +17,15 @@
 
 import { defineComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NSpace, NCard, NSwitch, NList, NListItem, NSelect } from 'naive-ui'
+import { Card, List, ListItem, Select, Space, Switch } from 'ant-design-vue'
 import { useSettingStore } from '@/store/setting'
 import Theme from './theme'
+
+const rowStyle = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center'
+}
 
 const Setting = defineComponent({
   name: 'Setting',
@@ -27,64 +33,66 @@ const Setting = defineComponent({
     const { t, locale } = useI18n()
 
     return (
-      <NSpace vertical>
-        <NCard title={t('setting.table_setting')}>
-          <NList>
-            <NListItem>
-              <NSpace justify='space-between' align='center'>
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card title={t('setting.table_setting')}>
+          <List>
+            <ListItem>
+              <div style={rowStyle}>
                 <span>{t('setting.sequence_column')}</span>
-                <NSwitch
-                  value={useSettingStore().getSequenceColumn}
-                  onUpdateValue={(v) => {
+                <Switch
+                  checked={useSettingStore().getSequenceColumn}
+                  onChange={(v: boolean) => {
                     useSettingStore().setSequenceColumn(v)
                   }}
                 />
-              </NSpace>
-            </NListItem>
-            <NListItem>
-              <NSpace justify='space-between' align='center'>
+              </div>
+            </ListItem>
+            <ListItem>
+              <div style={rowStyle}>
                 <span>{t('setting.data_unique_value')}</span>
-                <NSwitch
-                  value={useSettingStore().getDataUniqueValue}
-                  onUpdateValue={(v) => {
+                <Switch
+                  checked={useSettingStore().getDataUniqueValue}
+                  onChange={(v: boolean) => {
                     useSettingStore().setDataUniqueValue(v)
                   }}
                 />
-              </NSpace>
-            </NListItem>
-          </NList>
-        </NCard>
-        <NCard title={t('setting.language_setting')}>
-          <NList>
-            <NListItem>
-              <NSpace justify='space-between' align='center'>
+              </div>
+            </ListItem>
+          </List>
+        </Card>
+        <Card title={t('setting.language_setting')}>
+          <List>
+            <ListItem>
+              <div style={rowStyle}>
                 <span>{t('setting.language')}</span>
                 <div class='w-56'>
-                  <NSelect
+                  <Select
+                    style={{ width: '100%' }}
                     value={useSettingStore().getLocales}
                     options={[
                       { value: 'en_US', label: t('setting.english') },
                       { value: 'zh_CN', label: t('setting.chinese') }
                     ]}
-                    onUpdateValue={(l) => {
+                    onUpdate:value={(l: any) => {
                       locale.value = l
                       useSettingStore().setLocales(l)
                     }}
                   />
                 </div>
-              </NSpace>
-            </NListItem>
-          </NList>
-        </NCard>
-        <NCard title={t('setting.request_setting')}>
-          <NList>
-            <NListItem>
-              <NSpace justify='space-between' align='center'>
+              </div>
+            </ListItem>
+          </List>
+        </Card>
+        <Card title={t('setting.request_setting')}>
+          <List>
+            <ListItem>
+              <div style={rowStyle}>
                 <span>{t('setting.request_time')}</span>
                 <div class='w-56'>
-                  <NSelect
+                  <Select
+                    style={{ width: '100%' }}
                     value={useSettingStore().getRequestTimeValue}
-                    onUpdateValue={(v) => {
+                    onUpdate:value={(v: number) => {
                       useSettingStore().setRequestTimeValue(v)
                     }}
                     options={[
@@ -96,46 +104,47 @@ const Setting = defineComponent({
                     ]}
                   />
                 </div>
-              </NSpace>
-            </NListItem>
-          </NList>
-        </NCard>
-        <NCard title={t('setting.theme_setting')}>
-          <NList>
-            <NListItem>
-              <NSpace justify='space-between' align='center'>
+              </div>
+            </ListItem>
+          </List>
+        </Card>
+        <Card title={t('setting.theme_setting')}>
+          <List>
+            <ListItem>
+              <div style={rowStyle}>
                 <span>{t('setting.model')}</span>
                 <div class='w-56'>
                   <Theme/>
-                  {/* <NSelect
+                  {/* <Select
                     value={'light'}
                     options={[
                       { value: 'light', label: t('setting.light') }
                     ]}
                   /> */}
                 </div>
-              </NSpace>
-            </NListItem>
-            {/* <NListItem>
-              <NSpace justify='space-between' align='center'>
+              </div>
+            </ListItem>
+            {/* <ListItem>
+              <div style={rowStyle}>
                 <span>{t('setting.hue')}</span>
                 <div class='w-56'>
-                  <NSelect
+                  <Select
                     value={'purple'}
                     options={[
                       { value: 'purple', label: t('setting.purple') }
                     ]}
                   />
                 </div>
-              </NSpace>
-            </NListItem> */}
-            <NListItem>
-              <NSpace justify='space-between' align='center'>
+              </div>
+            </ListItem> */}
+            <ListItem>
+              <div style={rowStyle}>
                 <span>{t('setting.fillet')}</span>
                 <div class='w-56'>
-                  <NSelect
+                  <Select
+                    style={{ width: '100%' }}
                     value={useSettingStore().getFilletValue}
-                    onUpdateValue={(v) => {
+                    onUpdate:value={(v: number) => {
                       useSettingStore().setFilletValue(v)
                     }}
                     options={[
@@ -148,11 +157,11 @@ const Setting = defineComponent({
                     ]}
                   />
                 </div>
-              </NSpace>
-            </NListItem>
-          </NList>
-        </NCard>
-      </NSpace>
+              </div>
+            </ListItem>
+          </List>
+        </Card>
+      </Space>
     )
   }
 })

@@ -16,79 +16,70 @@
  */
 
 import { h } from 'vue'
-import { NEllipsis } from 'naive-ui'
+import { Typography } from 'ant-design-vue'
 import ButtonLink from '@/components/button-link'
-// import { IPermissionModule, usePermissionStore } from '@/store/user'
+import type { TableColumnType } from 'ant-design-vue'
 
 interface ITableLinkParams {
   title: string
   key: string
   width?: number
   isCopy?: boolean
-  sorter?: string
+  sorter?: any
   minWidth?: string | number
   ellipsis?: any
-  textColor?: (rowData: any) => string
+  textColor?: (record: any) => string
   showEmpty?: boolean
   button: {
     permission?: string
-    getHref?: (rowData: any) => string | null
-    showText?: (rowData: any) => boolean
-    onClick?: (rowData: any) => void
-    disabled?: (rowData: any) => boolean
+    getHref?: (record: any) => string | null
+    showText?: (record: any) => boolean
+    onClick?: (record: any) => void
+    disabled?: (record: any) => boolean
   }
 }
 
 export const useTableLink = (
-  params: ITableLinkParams,
-  // module?: IPermissionModule
-) => {
-  // const functionPermissions = usePermissionStore().getPermissions(
-  //   module || 'common',
-  //   'function'
-  // )
-  // const routerPermissions = usePermissionStore().getPermissions(
-  //   module || 'common',
-  //   'router'
-  // )
-
-  const getButtonVnode = (rowData: any) => {
-    const maxWidth = params.width ? params.width - 24 : params.width
-    const textColor = params.textColor ? params.textColor(rowData) || '' : ''
+  params: ITableLinkParams
+): TableColumnType<any> => {
+  const getButtonVnode = (record: any) => {
+    const maxWidth = params.width ? params.width - 24 : undefined
+    const textColor = params.textColor ? params.textColor(record) || '' : ''
     return h(
-          ButtonLink,
-          {
-            href: params.button.getHref ? params.button.getHref(rowData) : null,
-            onClick: () =>
-              params.button.onClick && params.button.onClick(rowData),
-            disabled: params.button.disabled && params.button.disabled(rowData)
-          },
-          {
-            default: () =>
-              h(
-                NEllipsis,
-                { style: `max-width: ${maxWidth}px; color: ${textColor}` },
-                () => {
-                  if (!params.showEmpty) {
-                    return rowData[params.key]
-                  } else {
-                    return rowData[params.key] || '-'
-                  }
-                }
-              )
-          }
-        )
-    
+      ButtonLink,
+      {
+        href: params.button.getHref ? params.button.getHref(record) : undefined,
+        onClick: () =>
+          params.button.onClick && params.button.onClick(record),
+        disabled: params.button.disabled && params.button.disabled(record)
+      },
+      {
+        default: () =>
+          h(
+            Typography.Text,
+            {
+              ellipsis: { tooltip: true },
+              style: {
+                maxWidth: maxWidth ? `${maxWidth}px` : undefined,
+                color: textColor || undefined
+              }
+            },
+            () =>
+              params.showEmpty
+                ? record[params.key] || '-'
+                : record[params.key]
+          )
+      }
+    )
   }
 
   return {
     title: params.title,
+    dataIndex: params.key,
     key: params.key,
-    titleColSpan: params.isCopy ? 2 : 1,
-    width: params.width || '',
-    minWidth: params.minWidth || '',
+    width: params.width,
     sorter: params.sorter,
-    ellipsis: params.ellipsis || {},
-    render: (rowData: any) => getButtonVnode(rowData)
+    ellipsis: params.ellipsis,
+    customRender: ({ record }) => getButtonVnode(record)
   }
 }

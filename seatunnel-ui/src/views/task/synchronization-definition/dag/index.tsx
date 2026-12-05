@@ -18,7 +18,7 @@ import { defineComponent, ref, onMounted, watch } from 'vue'
 import { DagSidebar } from './sidebar'
 import { DagCanvas } from './canvas'
 import { DagToolbar } from './toolbar'
-import { NSpace, NSpin } from 'naive-ui'
+import { Space, Spin } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useDagDetail } from './use-dag-detail'
 import styles from './index.module.scss'
@@ -102,8 +102,8 @@ const SynchronizationDefinitionDag = defineComponent({
     )
 
     return () => (
-      <NSpin show={state.loading}>
-        <NSpace vertical>
+      <Spin spinning={state.loading}>
+        <Space direction='vertical' size='middle' style={{ width: '100%' }}>
           <DagToolbar
             onDelete={handleDelete}
             onSave={handleSave}
@@ -113,8 +113,8 @@ const SynchronizationDefinitionDag = defineComponent({
             <DagSidebar onDragstart={handelDragstart} />
             <DagCanvas onDrop={handelDrop} ref={dagRef} />
           </div>
-        </NSpace>
-      </NSpin>
+        </Space>
+      </Spin>
     )
   }
 })

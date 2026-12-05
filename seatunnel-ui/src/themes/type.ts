@@ -15,4 +15,21 @@
  * limitations under the License.
  */
 
-export type { GlobalThemeOverrides } from 'naive-ui'
+export type ThemeCommonVars = {
+  bodyColor?: string
+  primaryColor?: string
+  primaryColorHover?: string
+  primaryColorPressed?: string
+  primaryColorSuppl?: string
+  infoColor?: string
+  successColor?: string
+  warningColor?: string
+  errorColor?: string
+  borderRadius?: string
+  [key: string]: any
+}
+
+export type GlobalThemeOverrides = {
+  common: ThemeCommonVars
+  [key: string]: any
+}

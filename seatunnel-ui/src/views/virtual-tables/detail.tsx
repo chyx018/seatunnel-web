@@ -16,22 +16,19 @@
  */
 import { defineComponent } from 'vue'
 import {
-  NSpace,
-  NBreadcrumb,
-  NBreadcrumbItem,
-  NSteps,
-  NStep,
-  NButton,
-  NText,
-  NIcon,
-  NCard,
-  useDialog
-} from 'naive-ui'
+  Breadcrumb,
+  Button,
+  Card,
+  Modal,
+  Space,
+  Steps,
+  Typography
+} from 'ant-design-vue'
 import StepOneForm from './step-one-form'
 import StepTwoForm from './step-two-form'
 import StepTwoTable from './step-two-table'
 import StepThreeParams from './step-three-params'
-import { PlusOutlined } from '@vicons/antd'
+import { PlusOutlined } from '@ant-design/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useDetail } from './use-detail'
@@ -43,7 +40,6 @@ const VirtualTablesDetail = defineComponent({
     const { t } = useI18n()
     const route = useRoute()
     const router = useRouter()
-    const dialog = useDialog()
     const {
       state,
       stepOneFormRef,
@@ -52,73 +48,66 @@ const VirtualTablesDetail = defineComponent({
       onChangeStep,
       createOrUpdate
     } = useDetail(route.params.id as string)
-    console.log('create')
     const onClose = () => {
-      dialog.warning({
+      Modal.confirm({
         title: t('virtual_tables.warning'),
         content: t('virtual_tables.close_confirm_tips'),
-        onPositiveClick: () => {
+        okText: t('virtual_tables.confirm'),
+        cancelText: t('virtual_tables.cancel'),
+        onOk: () => {
           router.push({
             name: 'virtual-tables-list',
             query: { tab: 'virtual-tables' }
           })
-        },
-        positiveText: t('virtual_tables.confirm'),
-        negativeText: t('virtual_tables.cancel')
+        }
       })
     }
 
     return () => (
-      <NSpace vertical>
-        <NBreadcrumb>
-          <NBreadcrumbItem
-            // @ts-ignore
-            onClick={onClose}
-          >
-            {t('virtual_tables.virtual_tables')}
-          </NBreadcrumbItem>
-          <NBreadcrumbItem>
-            {t(
-              route.params.id
-                ? t('virtual_tables.edit_virtual_tables')
-                : t('virtual_tables.create_virtual_tables')
-            )}
-          </NBreadcrumbItem>
-        </NBreadcrumb>
-        <NCard
-          title={t(
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Breadcrumb>
+          <Breadcrumb.Item>
+            <a onClick={onClose}>{t('virtual_tables.virtual_tables')}</a>
+          </Breadcrumb.Item>
+          <Breadcrumb.Item>
+            {route.params.id
+              ? t('virtual_tables.edit_virtual_tables')
+              : t('virtual_tables.create_virtual_tables')}
+          </Breadcrumb.Item>
+        </Breadcrumb>
+        <Card
+          title={
             route.params.id
               ? t('virtual_tables.edit_virtual_tables')
               : t('virtual_tables.create_virtual_tables')
-          )}
+          }
         >
           <div class={styles['detail-content']}>
-            <NSteps current={state.current} class={styles['detail-step']}>
-              <NStep title={t('virtual_tables.configure')} />
-              <NStep title={t('virtual_tables.model')} />
-              <NStep title={t('virtual_tables.complete')} />
-            </NSteps>
+            <Steps current={state.current} class={styles['detail-step']}>
+              <Steps.Step title={t('virtual_tables.configure')} />
+              <Steps.Step title={t('virtual_tables.model')} />
+              <Steps.Step title={t('virtual_tables.complete')} />
+            </Steps>
             <div class={styles['width-100']} v-show={state.current === 1}>
-              <NSpace justify='center'>
+              <Space style={{ justifyContent: 'center', width: '100%' }}>
                 <StepOneForm params={state.stepOne} ref={stepOneFormRef} />
-              </NSpace>
+              </Space>
             </div>
             <div class={styles['detail-step-two']} v-show={state.current === 2}>
               <StepTwoForm ref={stepTwoFormRef} />
               <div class={styles['detail-table-header']}>
-                <NText class={styles['detail-table-title']}>
-                  {t('virtual_tables.table_structure')}
-                </NText>
-                <NButton text type='primary' onClick={onAddRecord}>
-                  {{
-                    icon: () => (
-                      <NIcon>
-                        <PlusOutlined />
-                      </NIcon>
-                    ),
-                    default: () => t('virtual_tables.add')
-                  }}
-                </NButton>
+                <span class={styles['detail-table-title']}>
+                  <Typography.Text>
+                    {t('virtual_tables.table_structure')}
+                  </Typography.Text>
+                </span>
+                <Button
+                  type='link'
+                  icon={<PlusOutlined />}
+                  onClick={onAddRecord}
+                >
+                  {t('virtual_tables.add')}
+                </Button>
               </div>
               <StepTwoTable
                 list={state.stepTwo.list}
@@ -161,36 +150,36 @@ const VirtualTablesDetail = defineComponent({
               />
             </div>
           </div>
-          <NSpace justify='end'>
-            <NButton
+          <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+            <Button
               v-show={state.current !== 1}
               type='primary'
               onClick={() => void onChangeStep(-1)}
             >
               {t('virtual_tables.previous_step')}
-            </NButton>
-            <NButton onClick={onClose}>{t('virtual_tables.cancel')}</NButton>
+            </Button>
+            <Button onClick={onClose}>{t('virtual_tables.cancel')}</Button>
 
             {state.current !== 3 && (
-              <NButton
+              <Button
                 type='primary'
                 onClick={() => void onChangeStep(1)}
                 loading={state.goNexting}
               >
                 {t('virtual_tables.next_step')}
-              </NButton>
+              </Button>
             )}
-            <NButton
+            <Button
               v-show={state.current === 3}
               onClick={createOrUpdate}
               loading={state.saving}
               type='primary'
             >
               {t('virtual_tables.confirm')}
-            </NButton>
-          </NSpace>
-        </NCard>
-      </NSpace>
+            </Button>
+          </Space>
+        </Card>
+      </Space>
     )
   }
 })

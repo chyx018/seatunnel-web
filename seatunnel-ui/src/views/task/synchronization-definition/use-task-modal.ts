@@ -19,7 +19,6 @@ import { useI18n } from 'vue-i18n'
 import { reactive, ref, SetupContext } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createSyncTaskDefinition } from '@/service/sync-task-definition'
-import type { FormItemRule } from 'naive-ui'
 import type { Router } from 'vue-router'
 
 export function useTaskModal(
@@ -29,9 +28,9 @@ export function useTaskModal(
   const { t } = useI18n()
   const router: Router = useRouter()
   const route = useRoute()
+  const taskModalFormRef = ref()
 
   const variables = reactive({
-    taskModalFormRef: ref(),
     saving: false,
     model: {
       name: ref(''),
@@ -41,14 +40,15 @@ export function useTaskModal(
     rules: {
       name: {
         required: true,
-        trigger: ['input', 'blur'],
-        validator: (rule: FormItemRule, value: string) => {
-          if (!value) {
-            return Error(
-              t('project.synchronization_definition.task_name_validate')
-            )
-          }
-        }
+        trigger: ['change', 'blur'],
+        validator: (_rule: any, value: string) =>
+          value
+            ? Promise.resolve()
+            : Promise.reject(
+                new Error(
+                  t('project.synchronization_definition.task_name_validate')
+                )
+              )
       },
       jobType: {
         required: true,
@@ -58,7 +58,7 @@ export function useTaskModal(
   })
 
   const handleValidate = async () => {
-    await variables.taskModalFormRef.validate()
+    await taskModalFormRef.value.validate()
 
     if (variables.saving) return
     variables.saving = true
@@ -90,6 +90,7 @@ export function useTaskModal(
 
   return {
     variables,
+    taskModalFormRef,
     handleValidate
   }
 }

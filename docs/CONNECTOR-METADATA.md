@@ -131,13 +131,19 @@ REST 载荷比内存里的 `OptionRule` 少信息，仍有一处限制：
 `DataSourceClient` 用自定义类加载器从磁盘加载 `datasource-*.jar`（JDBC/CDC/Kafka/ES 的瘦客户端，
 要在 Web 进程里真连库、查库表结构），这是**不能**走 REST 的。
 
-它读的目录是固定的：
+它按下面的顺序取第一个存在的目录（`AbstractDataSourceClient.resolvePluginDirectory()`）：
 
 ```
-${ST_WEB_BASEDIR_PATH}/datasource/*.jar
+1. ${ST_WEB_BASEDIR_PATH}/datasource   （环境变量，其次同名系统属性）
+2. ${SEATUNNEL_HOME}/datasource
+3. ${user.dir}/datasource              （进程工作目录）
+4. ${user.dir}/run/datasource          （本仓库的本地布局）
 ```
 
-`ST_WEB_BASEDIR_PATH` 没设时退化成 `/datasource`（Linux 根目录，Windows 下必然为空）。
+一个都不存在时打一条 WARN 并退回旧行为的 `/datasource`——这时只有随客户端 jar 打包的 S3 可用，
+页面上"数据源类型"会只剩文件类有内容。实际生效的目录看日志：
+`数据源插件目录: G:\code\seatunnel-web\run\datasource`。
+
 本机做法：
 
 ```bash
@@ -148,7 +154,7 @@ ${ST_WEB_BASEDIR_PATH}/datasource/*.jar
 mkdir -p run/datasource
 cp seatunnel-datasource/seatunnel-datasource-plugins/*/target/*-shaded.jar run/datasource/
 
-# 3. 启动时指定
+# 3. 启动时指定（可选：在仓库根目录启动时第 4 条兜底已经能命中）
 ST_WEB_BASEDIR_PATH=G:/code/seatunnel-web/run java -jar ... --spring.profiles.active=pg
 ```
 

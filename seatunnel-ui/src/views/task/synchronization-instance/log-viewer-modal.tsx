@@ -18,15 +18,15 @@
 import { defineComponent, PropType, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  NModal,
-  NSelect,
-  NSpace,
-  NSpin,
-  NButton,
-  NEmpty,
-  NAlert,
-  NSwitch
-} from 'naive-ui'
+  Alert,
+  Button,
+  Empty,
+  Modal,
+  Select,
+  Space,
+  Spin,
+  Switch
+} from 'ant-design-vue'
 import { getLogNodes, getLogContent } from '@/service/log'
 import styles from './log-viewer-modal.module.scss'
 
@@ -262,30 +262,30 @@ const LogViewerModal = defineComponent({
     const { t } = this
     
     return (
-      <NModal
-        show={this.show}
-        onUpdateShow={(v: boolean) => this.$emit('update:show', v)}
+      <Modal
+        open={this.show}
+        onCancel={() => this.$emit('update:show', false)}
         title={t('project.synchronization_instance.view_logs') + (this.jobName ? `: ${this.jobName}` : '')}
-        style="width: 90%; max-width: 1600px;"
-        preset="card"
+        width="90%"
+        style={{ maxWidth: '1600px' }}
+        footer={null}
       >
-        <NSpace vertical size="large">
+        <Space direction="vertical" size="large" style={{ width: '100%' }}>
           {this.error && (
-            <NAlert type="error" closable>
-              {this.error}
-            </NAlert>
+            <Alert type="error" closable message={this.error} />
           )}
           
           <div class={styles['control-panel']}>
             <div class={styles['control-group']}>
               <label class={styles['control-label']}>{t('project.synchronization_instance.log_node')}:</label>
-              <NSelect
-                v-model:value={this.selectedLogNode}
+              <Select
+                value={this.selectedLogNode}
+                onChange={(value: string) => (this.selectedLogNode = value)}
                 options={this.logNodes.map(node => ({
                   label: node.node + ' - ' + node.logName,
                   value: node.logLink
                 }))}
-                style="min-width: 300px;"
+                style={{ minWidth: '300px' }}
                 loading={this.loading}
                 disabled={this.loading || this.logNodes.length === 0}
               />
@@ -294,29 +294,33 @@ const LogViewerModal = defineComponent({
             <div class={styles['control-group']}>
               <div class={styles['control-item']}>
                 <label class={styles['control-label']}>{t('project.synchronization_instance.auto_scroll')}:</label>
-                <NSwitch v-model:value={this.autoScroll} />
+                <Switch
+                  checked={this.autoScroll}
+                  onChange={(checked: boolean) => (this.autoScroll = checked)}
+                />
               </div>
               <div class={styles['control-item']}>
                 <label class={styles['control-label']}>{t('project.synchronization_instance.auto_refresh')}:</label>
-                <NSelect
-                  v-model:value={this.refreshInterval}
+                <Select
+                  value={this.refreshInterval}
+                  onChange={(value: number) => (this.refreshInterval = value)}
                   options={this.refreshIntervalOptions}
-                  style="min-width: 120px;"
+                  style={{ minWidth: '120px' }}
                 />
               </div>
-              <NButton onClick={this.handleRefresh} loading={this.loadingLogs} class={styles['refresh-button']}>
+              <Button onClick={this.handleRefresh} loading={this.loadingLogs} class={styles['refresh-button']}>
                 {t('project.synchronization_instance.refresh')}
-              </NButton>
+              </Button>
             </div>
           </div>
           
           <div class={styles['log-content-container']}>
             {this.loading ? (
               <div class={styles['loading-container']}>
-                <NSpin size="large" />
+                <Spin size="large" />
               </div>
             ) : this.logNodes.length === 0 ? (
-              <NEmpty description={t('project.synchronization_instance.no_logs_available')} />
+              <Empty description={t('project.synchronization_instance.no_logs_available')} />
             ) : (
               <div 
                 class={styles['log-content']} 
@@ -324,7 +328,7 @@ const LogViewerModal = defineComponent({
                 onScroll={this.handleScroll}
               >
                 {this.loadingLogs ? (
-                  <NSpin size="small" />
+                  <Spin size="small" />
                 ) : (
                   <pre>{this.logContent || t('project.synchronization_instance.no_log_content')}</pre>
                 )}
@@ -340,8 +344,8 @@ const LogViewerModal = defineComponent({
               </div>
             )}
           </div>
-        </NSpace>
-      </NModal>
+        </Space>
+      </Modal>
     )
   }
 })

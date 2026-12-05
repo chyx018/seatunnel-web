@@ -15,66 +15,44 @@
  * limitations under the License.
  */
 
-import { defineComponent, computed, watch } from 'vue'
+import { defineComponent, computed } from 'vue'
 import {
-  NConfigProvider,
-  NMessageProvider,
-  NDialogProvider,
-  darkTheme,
-  dateZhCN,
-  dateEnUS,
-  zhCN,
-  enUS
-} from 'naive-ui'
-import { ConfigProvider as AntdConfigProvider, theme as antdTheme } from 'ant-design-vue'
+  ConfigProvider as AntdConfigProvider,
+  StyleProvider as AntdStyleProvider,
+  theme as antdTheme
+} from 'ant-design-vue'
 import antdEnUS from 'ant-design-vue/es/locale/en_US'
 import antdZhCN from 'ant-design-vue/es/locale/zh_CN'
 import { useThemeStore } from '@/store/theme'
 import { useSettingStore } from '@/store/setting'
 import { useI18n } from 'vue-i18n'
 import themeList from '@/themes'
-import type { GlobalThemeOverrides } from 'naive-ui'
-import type { CustomThemeCommonVars, ThemeCommonVars } from 'naive-ui/es/config-provider/src/interface'
 
 const App = defineComponent({
   setup() {
     const themeStore = useThemeStore()
     const settingStore = useSettingStore()
-    const currentTheme = computed(() =>
-      themeStore.getDarkTheme ? darkTheme : undefined
-    )
-    const themeOverrides = computed(() => themeList[currentTheme.value ? 'dark' : 'light'])
-    const setBorderRadius = (v: number) => {
-      (themeOverrides.value.common as Partial<ThemeCommonVars & CustomThemeCommonVars>).borderRadius =
-        v + 'px'
-    }
-
-    settingStore.getFilletValue && setBorderRadius(settingStore.getFilletValue)
 
     if (settingStore.getLocales) {
       const { locale } = useI18n()
       locale.value = settingStore.getLocales
     }
 
-    watch(
-      () => settingStore.getFilletValue,
-      () => {
-        setBorderRadius(settingStore.getFilletValue)
-      }
-    )
-
     const antdThemeConfig = computed(() => {
       const isDark = themeStore.getDarkTheme
-      const { primaryColor, bodyColor } = themeList[isDark ? 'dark' : 'light'].common
+      const { primaryColor, bodyColor } = themeList[isDark ? 'dark' : 'light']
+        .common
       return {
-        algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+        algorithm: isDark
+          ? antdTheme.darkAlgorithm
+          : antdTheme.defaultAlgorithm,
         token: {
           colorPrimary: primaryColor,
           colorBgLayout: bodyColor,
           borderRadius: settingStore.getFilletValue
         },
         components: {
-          // AntD 的页头/侧栏默认是深色，这里对齐 naive-ui 的 cardColor
+          // AntD 的页头/侧栏默认是深色，这里对齐原来的 cardColor
           Layout: {
             colorBgHeader: isDark ? '#18181c' : '#ffffff',
             colorBgTrigger: isDark ? '#18181c' : '#ffffff'
@@ -85,33 +63,24 @@ const App = defineComponent({
 
     return {
       settingStore,
-      currentTheme,
-      themeOverrides,
-      themeList,
       antdThemeConfig
     }
   },
   render() {
     return (
-      <AntdConfigProvider
-        locale={this.settingStore.getLocales === 'zh_CN' ? antdZhCN : antdEnUS}
-        theme={this.antdThemeConfig}
-      >
-        <NConfigProvider
-          theme={this.currentTheme}
-          theme-overrides={this.themeOverrides}
-          date-locale={
-            this.settingStore.getLocales === 'zh_CN' ? dateZhCN : dateEnUS
+      // hashPriority='high'：AntD 默认用 :where() 把样式压到最低优先级，
+      // 会被 Tailwind preflight 的 [type='button']（同特异性、样式表靠后）盖掉，
+      // 主按钮变成白字透明底，只有 hover 才显形
+      <AntdStyleProvider hashPriority='high'>
+        <AntdConfigProvider
+          locale={
+            this.settingStore.getLocales === 'zh_CN' ? antdZhCN : antdEnUS
           }
-          locale={this.settingStore.getLocales === 'zh_CN' ? zhCN : enUS}
+          theme={this.antdThemeConfig}
         >
-          <NMessageProvider>
-            <NDialogProvider>
-              <router-view />
-            </NDialogProvider>
-          </NMessageProvider>
-        </NConfigProvider>
-      </AntdConfigProvider>
+          <router-view />
+        </AntdConfigProvider>
+      </AntdStyleProvider>
     )
   }
 })

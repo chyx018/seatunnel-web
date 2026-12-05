@@ -16,14 +16,7 @@
  */
 
 import { defineComponent } from 'vue'
-import {
-  NSpace,
-  NDataTable,
-  NEmpty,
-  NGrid,
-  NGridItem,
-  NEllipsis
-} from 'naive-ui'
+import { Col, Empty, Row, Space, Table, Typography } from 'ant-design-vue'
 import { useNodeModel } from './use-model'
 import { useI18n } from 'vue-i18n'
 import styles from './node-mode-model.module.scss'
@@ -79,12 +72,9 @@ const NodeModeModal = defineComponent({
     })
 
     return () => (
-      <NGrid xGap={6}>
-        <NGridItem
-          span={6}
-          class={styles['list-container']}
-        >
-          <NSpace vertical>
+      <Row gutter={6}>
+        <Col span={6} class={styles['list-container']}>
+          <Space direction='vertical' style={{ width: '100%' }}>
             <h3>{t('project.synchronization_definition.table_name')}</h3>
             <dl v-show={state.tables.length}>
               {state.tables.map((table) => (
@@ -94,47 +84,61 @@ const NodeModeModal = defineComponent({
                   }
                   onClick={() => void onSwitchTable(table)}
                 >
-                  <NEllipsis>{table}</NEllipsis>
+                  <Typography.Text ellipsis={{ tooltip: true }}>
+                    {table}
+                  </Typography.Text>
                 </dd>
               ))}
             </dl>
-            {state.tables.length === 0 && <NEmpty />}
-          </NSpace>
-        </NGridItem>
-        <NGridItem span={props.type === 'sink' ? 18 : 9}>
-          <NSpace vertical>
+            {state.tables.length === 0 && <Empty />}
+          </Space>
+        </Col>
+        <Col span={props.type === 'sink' ? 18 : 9}>
+          <Space direction='vertical' style={{ width: '100%' }}>
             <h3>
               {t('project.synchronization_definition.input_table_structure')}
             </h3>
-            <NDataTable
+            <Table
               size='small'
-              row-class-name={styles['adjust-th-height']}
+              rowClassName={styles['adjust-th-height']}
               columns={state.inputColumns}
-              data={state.inputTableData}
-              onUpdateCheckedRowKeys={onUpdatedCheckedRowKeys}
-              rowKey={(row) => row.name}
-              checkedRowKeys={state.selectedKeys}
-              scrollX={state.inputTableWidth}
+              dataSource={state.inputTableData}
+              rowKey={(row: any) => row.name}
+              pagination={false}
+              scroll={{ x: state.inputTableWidth }}
+              rowSelection={
+                state.columnSelectable
+                  ? {
+                      selectedRowKeys: state.selectedKeys,
+                      onChange: (keys: any[]) => onUpdatedCheckedRowKeys(keys),
+                      getCheckboxProps: (record: any) => ({
+                        disabled: !!record.unSupport
+                      })
+                    }
+                  : undefined
+              }
             />
-          </NSpace>
-        </NGridItem>
+          </Space>
+        </Col>
         {
-          props.type !== 'sink' && <NGridItem span={9}>
-            <NSpace vertical>
+          props.type !== 'sink' && <Col span={9}>
+            <Space direction='vertical' style={{ width: '100%' }}>
               <h3>
                 {t('project.synchronization_definition.output_table_structure')}
               </h3>
-              <NDataTable
+              <Table
                 size='small'
-                row-class-name={styles['adjust-th-height']}
+                rowClassName={styles['adjust-th-height']}
                 columns={state.outputColumns}
-                data={state.outputTableData}
-                scrollX={state.outputTableWidth}
+                dataSource={state.outputTableData}
+                rowKey={(row: any) => row.name}
+                pagination={false}
+                scroll={{ x: state.outputTableWidth }}
               />
-            </NSpace>
-          </NGridItem>
+            </Space>
+          </Col>
         }
-      </NGrid>
+      </Row>
     )
   }
 })

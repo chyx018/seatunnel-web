@@ -16,7 +16,6 @@
  */
 
 import { defineComponent, PropType, h } from 'vue'
-import { NText } from 'naive-ui'
 import { isBoolean, isNumber, isPlainObject } from 'lodash'
 import styles from './error-message-highlight.module.scss'
 

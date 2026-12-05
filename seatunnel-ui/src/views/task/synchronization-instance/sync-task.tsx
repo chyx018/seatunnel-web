@@ -27,24 +27,21 @@ import {
 } from 'vue'
 import { useSyncTask } from './use-sync-task'
 import {
-  NSpace,
-  NCard,
-  NDataTable,
-  NPagination,
-  NInput,
-  NSelect,
-  NDatePicker,
-  NIcon,
-  NButton,
-  NGrid,
-  NGi,
-  NDropdown
-} from 'naive-ui'
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Input,
+  Row,
+  Select,
+  Space,
+  Table
+} from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { stateType } from '@/common/common'
 import LogModal from '@/components/log-modal'
 import LogViewerModal from './log-viewer-modal'
-import { SearchOutlined, ReloadOutlined } from '@vicons/antd'
+import { SearchOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import { useAsyncState } from '@vueuse/core'
 import { queryLog } from '@/service/log'
 import { LogRes } from '@/service/log/types'
@@ -52,7 +49,9 @@ import ColumnSelector from '@/components/column-selector'
 import { getRangeShortCuts } from '@/utils/timePickeroption'
 import { useRoute, useRouter } from 'vue-router'
 import _ from 'lodash'
-import { DownOutlined } from '@vicons/antd'
+import dayjs from 'dayjs'
+
+const RangePicker = DatePicker.RangePicker
 
 const props = {
   syncTaskType: {
@@ -102,6 +101,17 @@ const SyncTask = defineComponent({
     const onUpdatePageSize = () => {
       variables.page = 1
       requestData()
+    }
+
+    const onPageChange = (page: number, pageSize: number) => {
+      variables.page = page
+      variables.pageSize = pageSize
+      requestData()
+    }
+
+    const onPageSizeChange = (pageSize: number) => {
+      variables.pageSize = pageSize
+      onUpdatePageSize()
     }
 
     const getLogs = (row: any) => {
@@ -237,6 +247,8 @@ const SyncTask = defineComponent({
       ...toRefs(variables),
       requestData,
       onUpdatePageSize,
+      onPageChange,
+      onPageSizeChange,
       refreshLogs,
       handleSearch,
       onReset,
@@ -249,117 +261,127 @@ const SyncTask = defineComponent({
   },
   render() {
     const { t } = this
+    const ranges = Object.entries(this.rangeShortCuts.rangeOption as any).reduce(
+      (acc: any, [label, value]: [string, any]) => {
+        acc[label] = [dayjs(value[0]), dayjs(value[1])]
+        return acc
+      },
+      {} as any
+    )
     return (
-      <NSpace vertical>
-        <NCard>
-          <NGrid cols={26} yGap={10} xGap={5}>
-            
-            <NGi span={5}>
-              <NInput
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card>
+          <Row gutter={[5, 10]}>
+            <Col span={5}>
+              <Input
                 v-model={[this.taskName, 'value']}
                 placeholder={this.t(
                   'project.synchronization_instance.task_name'
                 )}
-                onKeyup={this.handleKeyup}
+                onPressEnter={this.handleKeyup}
               />
-            </NGi>
-            <NGi span={4}>
-              <NInput
+            </Col>
+            <Col span={4}>
+              <Input
                 v-model={[this.executeUser, 'value']}
                 placeholder={this.t(
                   'project.synchronization_instance.execute_user'
                 )}
-                onKeyup={this.handleKeyup}
+                onPressEnter={this.handleKeyup}
               />
-            </NGi>
-            <NGi span={6}>
-              <NSelect
+            </Col>
+            <Col span={5}>
+              <Select
                 style={{ width: '100%' }}
                 v-model={[this.stateType, 'value']}
                 options={stateType(this.t).slice(1)}
                 placeholder={this.t('project.synchronization_instance.state')}
-                clearable
+                allowClear
               />
-            </NGi>
-            <NGi span={7}>
-              <NDatePicker
-                v-model={[this.datePickerRange, 'formattedValue']}
-                type='datetimerange'
-                start-placeholder={this.t(
-                  'project.synchronization_instance.start_time'
-                )}
-                end-placeholder={this.t(
-                  'project.synchronization_instance.end_time'
-                )}
-                shortcuts={this.rangeShortCuts.rangeOption}
+            </Col>
+            <Col span={7}>
+              <RangePicker
+                value={this.datePickerRange as any}
+                valueFormat='YYYY-MM-DD HH:mm:ss'
+                showTime
+                placeholder={[
+                  this.t('project.synchronization_instance.start_time'),
+                  this.t('project.synchronization_instance.end_time')
+                ]}
+                ranges={ranges}
+                onChange={(_dates: any, dateStrings: [string, string]) => {
+                  this.datePickerRange = dateStrings
+                }}
               />
-            </NGi>
-            <NGi span={4}>
-              <NSpace justify='end'>
-                <NButton onClick={this.onReset}>
-                  <NIcon>
-                    <ReloadOutlined />
-                  </NIcon>
-                </NButton>
-                <NButton type='primary' onClick={this.handleSearch}>
-                  <NIcon>
-                    <SearchOutlined />
-                  </NIcon>
-                </NButton>
-              </NSpace>
-            </NGi>
-          </NGrid>
-        </NCard>
-        <NCard title={t('project.synchronizing_task_instance')}>
+            </Col>
+            <Col span={3}>
+              <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+                <Button icon={<ReloadOutlined />} onClick={this.onReset} />
+                <Button
+                  type='primary'
+                  icon={<SearchOutlined />}
+                  onClick={this.handleSearch}
+                />
+              </Space>
+            </Col>
+          </Row>
+        </Card>
+        <Card title={t('project.synchronizing_task_instance')}>
           {{
-            'header-extra': () => (
-              <NSpace justify='space-between'>
+            extra: () => (
+              <Space>
                 <ColumnSelector
                   tableKey='taskInstance'
                   tableColumns={this.columns}
                   onChangeOptions={this.handleChangeColumn}
                 ></ColumnSelector>
-                {/* <NDropdown
-                  options={this.buttonList}
-                  trigger={'click'}
-                  onSelect={this.batchBtnListClick}
-                  width={150}
+                {/* <Dropdown
+                  trigger={['click']}
+                  overlay={
+                    <Menu
+                      items={this.buttonList.map((item: any) => ({
+                        key: item.key,
+                        label: item.label
+                      }))}
+                      onClick={({ key }: any) => this.batchBtnListClick(key)}
+                    />
+                  }
                 >
-                  <NButton>
+                  <Button>
                     {t('project.workflow.operation')}
-                    <NIcon style={{ marginLeft: '5px' }}>
-                      <DownOutlined />
-                    </NIcon>
-                  </NButton>
-                </NDropdown> */}
-              </NSpace>
+                    <DownOutlined style={{ marginLeft: '5px' }} />
+                  </Button>
+                </Dropdown> */}
+              </Space>
             ),
             default: () => (
-              <NSpace vertical>
-                <NDataTable
-                  loading={this.loadingRef}
-                  columns={this.tableColumn}
-                  data={this.tableData}
-                  rowKey={(row) => row.id}
-                  scrollX={this.tableWidth}
-                  v-model:checked-row-keys={this.checkedRowKeys}
-                />
-                <NSpace justify='center'>
-                  <NPagination
-                    v-model:page={this.page}
-                    v-model:page-size={this.pageSize}
-                    page-count={this.totalPage}
-                    show-size-picker
-                    page-sizes={[10, 30, 50]}
-                    show-quick-jumper
-                    onUpdatePage={this.requestData}
-                    onUpdatePageSize={this.onUpdatePageSize}
-                  />
-                </NSpace>
-              </NSpace>
+              <Table
+                rowKey='id'
+                loading={this.loadingRef}
+                columns={this.tableColumn}
+                dataSource={this.tableData}
+                scroll={{ x: this.tableWidth }}
+                rowSelection={{
+                  selectedRowKeys: this.checkedRowKeys,
+                  onChange: (keys: Array<string | number>) =>
+                    (this.checkedRowKeys = keys)
+                }}
+                pagination={{
+                  current: this.page,
+                  pageSize: this.pageSize,
+                  total: this.total,
+                  showSizeChanger: true,
+                  showQuickJumper: true,
+                  pageSizeOptions: ['10', '30', '50'],
+                  onChange: (page: number, size: number) =>
+                    size !== this.pageSize
+                      ? this.onPageSizeChange(size)
+                      : this.onPageChange(page, size)
+                }}
+              />
             )
           }}
-        </NCard>
+        </Card>
         <LogModal
           showModalRef={this.showModalRef}
           logRef={this.logRef}
@@ -374,7 +396,7 @@ const SyncTask = defineComponent({
           jobName={this.currentJobName}
           onUpdateShow={(v: boolean) => this.showLogViewerModal = v}
         />
-      </NSpace>
+      </Space>
     )
   }
 })

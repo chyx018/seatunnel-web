@@ -16,7 +16,7 @@
  */
 
 import utils from '@/utils'
-import { useMessage } from 'naive-ui'
+import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 
 /**
@@ -24,7 +24,6 @@ import { useI18n } from 'vue-i18n'
  */
 export function useTextCopy() {
   const { t } = useI18n()
-  const message = useMessage()
   const copy = (text: string, msg: string = t('hook.copy_success')) => {
     if (utils.clipboard(text)) {
       message.success(msg)

@@ -34,7 +34,7 @@ import {
   SendOutlined,
   PlayCircleOutlined,
   DeleteRowOutlined
-} from '@vicons/antd'
+} from '@ant-design/icons-vue'
 import { format, parseISO } from 'date-fns'
 import _ from 'lodash'
 import { ITaskStateConfig } from './types'

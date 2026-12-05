@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, onMounted, toRefs, ref } from 'vue'
-import { NSpace, NCard } from 'naive-ui'
+import { Card, Space } from 'ant-design-vue'
 import { useSidebar } from './use-sidebar'
 import { useI18n } from 'vue-i18n'
 import styles from './index.module.scss'
@@ -29,7 +29,7 @@ import JsonPathImg from '../images/json-path.png'
 import SplitImg from '../images/spilt.png'
 import CopyImg from '../images/copy.png'
 import SqlImg from '../images/sql.png'
-import { InfoCircleOutlined } from '@vicons/antd'
+import { InfoCircleOutlined } from '@ant-design/icons-vue'
 
 const DagSidebar = defineComponent({
   name: 'DagSidebar',
@@ -55,8 +55,8 @@ const DagSidebar = defineComponent({
   },
   render() {
     return (
-      <NCard class={styles['task-container']}>
-        <NSpace vertical>
+      <Card class={styles['task-container']}>
+        <Space direction='vertical'>
           <h3>
             {this.t('project.synchronization_definition.source_and_sink')}
           </h3>
@@ -65,10 +65,10 @@ const DagSidebar = defineComponent({
             draggable='true'
             onDragstart={() => this.handleDragstart('source', 'Source')}
           >
-            <NSpace align='center'>
+            <Space align='center'>
               <img class={styles['task-image']} src={SourceImg} />
               <span>Source</span>
-            </NSpace>
+            </Space>
             <span 
               class="task-item-info ml-auto inline-block"
               title={'Drag Source into Canvas and Double Click to Setup Configurations'}
@@ -81,10 +81,10 @@ const DagSidebar = defineComponent({
             draggable='true'
             onDragstart={() => this.handleDragstart('sink', 'Sink')}
           >
-            <NSpace align='center'>
+            <Space align='center'>
               <img class={styles['task-image']} src={SinkImg} />
               <span>Sink</span>
-            </NSpace>
+            </Space>
             <span 
               class="task-item-info ml-auto inline-block"
               title={'Drag Sink into Canvas and Double Click to Setup Configurations'}
@@ -128,10 +128,10 @@ const DagSidebar = defineComponent({
                     )
                   }
                 >
-                  <NSpace align='center'>
+                  <Space align='center'>
                     <img class={styles['task-image']} src={item.icon} />
                     <span>{item.name}</span>
-                  </NSpace>
+                  </Space>
                   <span 
                     class="task-item-info ml-auto inline-block"
                     title={'Drag '+ item.name +' into Canvas and Double Click to Setup Configurations'}
@@ -141,8 +141,8 @@ const DagSidebar = defineComponent({
                 </div>
               )
             })}
-        </NSpace>
-      </NCard>
+        </Space>
+      </Card>
     )
   }
 })

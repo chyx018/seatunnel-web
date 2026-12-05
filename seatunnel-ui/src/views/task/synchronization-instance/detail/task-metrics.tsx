@@ -16,10 +16,13 @@
  */
 
 import { defineComponent, onMounted, onUnmounted, nextTick } from 'vue'
-import { NCard, NGrid, NGi, NSpace, NDatePicker, NSelect } from 'naive-ui'
+import { Card, Col, DatePicker, Row, Select, Space } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import { useTaskMetrics } from './use-task-metrics'
 import styles from './task-metrics.module.scss'
 import { useI18n } from 'vue-i18n'
+
+const RangePicker = DatePicker.RangePicker
 
 const TaskMetrics = defineComponent({
   name: 'TaskMetrics',
@@ -56,97 +59,100 @@ const TaskMetrics = defineComponent({
     }
   },
   render() {
+    const dateRange = this.variables.dateRange
     return (
-      <NGrid x-gap={12} cols={2}>
-        <NGi span={2}>
-          <NCard
+      <Row gutter={12}>
+        <Col span={24}>
+          <Card
             title={this.t('project.metrics.metrics_title')}
-            headerStyle={{ padding: '16px 20px' }}
-            contentStyle={{ padding: '4px 20px 20px' }}
+            headStyle={{ padding: '16px 20px' }}
+            bodyStyle={{ padding: '4px 20px 20px' }}
+            extra={
+              <Space align="center">
+                <Select
+                  value={this.variables.selectedTimeOption}
+                  options={this.variables.timeOptions}
+                  onChange={this.handleTimeOptionChange}
+                  style={{ width: '150px' }}
+                />
+                {this.variables.showDatePicker && (
+                  <RangePicker
+                    showTime={{
+                      defaultValue: [
+                        dayjs().startOf('day'),
+                        dayjs().endOf('day')
+                      ]
+                    }}
+                    value={
+                      dateRange
+                        ? [dayjs(dateRange[0]), dayjs(dateRange[1])]
+                        : null
+                    }
+                    onChange={(dates: any) =>
+                      this.handleDateRangeChange(
+                        dates && dates[0] && dates[1]
+                          ? [dates[0].valueOf(), dates[1].valueOf()]
+                          : null
+                      )
+                    }
+                    allowClear
+                    style={{ width: '320px' }}
+                    placeholder={[
+                      this.t('project.metrics.start_time'),
+                      this.t('project.metrics.end_time')
+                    ]}
+                    placement="bottomRight"
+                    size="small"
+                  />
+                )}
+              </Space>
+            }
           >
-            {{
-              header: () => (
-                <NSpace justify="space-between" align="center" style="width: 100%">
-                  <span class="n-card-header__main">
-                    {this.t('project.metrics.metrics_title')}
-                  </span>
-                  <NSpace align="center">
-                    <NSelect
-                      value={this.variables.selectedTimeOption}
-                      options={this.variables.timeOptions}
-                      onUpdateValue={this.handleTimeOptionChange}
-                      style={{ width: '150px' }}
-                    />
-                    {this.variables.showDatePicker && (
-                      <NDatePicker
-                        type="datetimerange"
-                        value={this.variables.dateRange}
-                        onUpdateValue={this.handleDateRangeChange}
-                        clearable
-                        defaultTime={['00:00:00', '23:59:59']}
-                        valueFormat="timestamp"
-                        actions={['clear', 'confirm']}
-                        style={{ width: '320px' }}
-                        placeholder={[
-                          this.t('project.metrics.start_time'),
-                          this.t('project.metrics.end_time')
-                        ]}
-                        placement="bottom-end"
-                        size="small"
-                        to={false}
-                      />
-                    )}
-                  </NSpace>
-                </NSpace>
-              ),
-              default: () => (
-                <NGrid x-gap={12} y-gap={12} cols={2}>
-                  <NGi>
-                    <NCard>
-                      <div
-                        ref={(el) => (this.variables.readRowCountChartRef = el)}
-                        class={styles.chart}
-                      />
-                    </NCard>
-                  </NGi>
-                  <NGi>
-                    <NCard>
-                      <div
-                        ref={(el) => (this.variables.writeRowCountChartRef = el)}
-                        class={styles.chart}
-                      />
-                    </NCard>
-                  </NGi>
-                  <NGi>
-                    <NCard>
-                      <div
-                        ref={(el) => (this.variables.readQpsChartRef = el)}
-                        class={styles.chart}
-                      />
-                    </NCard>
-                  </NGi>
-                  <NGi>
-                    <NCard>
-                      <div
-                        ref={(el) => (this.variables.writeQpsChartRef = el)}
-                        class={styles.chart}
-                      />
-                    </NCard>
-                  </NGi>
-                  <NGi span={2}>
-                    <NCard>
-                      <div
-                        ref={(el) => (this.variables.delayChartRef = el)}
-                        class={styles.chart}
-                      />
-                    </NCard>
-                  </NGi>
-                </NGrid>
-              )
-            }}
-          </NCard>
-        </NGi>
-      </NGrid>
+            <Row gutter={[12, 12]}>
+              <Col span={12}>
+                <Card>
+                  <div
+                    ref={(el) => (this.variables.readRowCountChartRef = el)}
+                    class={styles.chart}
+                  />
+                </Card>
+              </Col>
+              <Col span={12}>
+                <Card>
+                  <div
+                    ref={(el) => (this.variables.writeRowCountChartRef = el)}
+                    class={styles.chart}
+                  />
+                </Card>
+              </Col>
+              <Col span={12}>
+                <Card>
+                  <div
+                    ref={(el) => (this.variables.readQpsChartRef = el)}
+                    class={styles.chart}
+                  />
+                </Card>
+              </Col>
+              <Col span={12}>
+                <Card>
+                  <div
+                    ref={(el) => (this.variables.writeQpsChartRef = el)}
+                    class={styles.chart}
+                  />
+                </Card>
+              </Col>
+              <Col span={24}>
+                <Card>
+                  <div
+                    ref={(el) => (this.variables.delayChartRef = el)}
+                    class={styles.chart}
+                  />
+                </Card>
+              </Col>
+            </Row>
+          </Card>
+        </Col>
+      </Row>
     )
   }
 })

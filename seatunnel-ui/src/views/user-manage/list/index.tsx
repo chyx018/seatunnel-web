@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, toRefs, onMounted } from 'vue'
-import { NSpace, NCard, NButton, NDataTable, NPagination } from 'naive-ui'
+import { Button, Card, Pagination, Space, Table } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useTable } from './use-table'
 import FormModal from './components/form-modal'
@@ -52,6 +52,16 @@ const UserManageList = defineComponent({
       requestData()
     }
 
+    const handlePageChange = (page: number, pageSize: number) => {
+      if (pageSize !== state.pageSize) {
+        state.pageSize = pageSize
+        handlePageSize()
+      } else {
+        state.pageNo = page
+        requestData()
+      }
+    }
+
     const requestData = () => {
       getTableData({
         pageSize: state.pageSize,
@@ -73,42 +83,44 @@ const UserManageList = defineComponent({
       handleConfirmFormModal,
       handleCancelDeleteModal,
       handleConfirmDeleteModal,
-      handlePageSize
+      handlePageSize,
+      handlePageChange
     }
   },
   render() {
     return (
-      <NSpace vertical>
-        <NCard title={this.t('user_manage.user_manage')}>
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card title={this.t('user_manage.user_manage')}>
           {{
-            'header-extra': () => (
-              <NButton onClick={this.handleFormModal} type='success'>
+            extra: () => (
+              <Button type='primary' onClick={this.handleFormModal}>
                 {this.t('user_manage.create')}
-              </NButton>
+              </Button>
             )
           }}
-        </NCard>
-        <NCard>
-          <NSpace vertical>
-            <NDataTable
+        </Card>
+        <Card>
+          <Space direction='vertical' style={{ width: '100%' }}>
+            <Table
+              rowKey='id'
               loading={this.loading}
               columns={this.columns}
-              data={this.tableData}
+              dataSource={this.tableData}
+              pagination={false}
             />
-            <NSpace justify='center'>
-              <NPagination
-                v-model:page={this.pageNo}
-                v-model:page-size={this.pageSize}
-                page-count={this.totalPage}
-                show-size-picker
-                page-sizes={[10, 30, 50]}
-                show-quick-jumper
-                onUpdatePage={this.requestData}
-                onUpdatePageSize={this.handlePageSize}
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <Pagination
+                current={this.pageNo}
+                pageSize={this.pageSize}
+                total={this.totalPage ? this.totalPage * this.pageSize : 0}
+                showSizeChanger
+                showQuickJumper
+                pageSizeOptions={['10', '30', '50']}
+                onChange={this.handlePageChange}
               />
-            </NSpace>
-          </NSpace>
-        </NCard>
+            </div>
+          </Space>
+        </Card>
         <FormModal
           showModal={this.showFormModal}
           status={this.status}
@@ -122,7 +134,7 @@ const UserManageList = defineComponent({
           onCancelModal={this.handleCancelDeleteModal}
           onConfirmModal={this.handleConfirmDeleteModal}
         />
-      </NSpace>
+      </Space>
     )
   }
 })

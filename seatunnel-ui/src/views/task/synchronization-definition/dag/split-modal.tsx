@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, PropType, ref } from 'vue'
-import { NForm, NFormItem, NInput } from 'naive-ui'
+import { Form, FormItem, Input } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import type { ModelRecord } from './types'
 
@@ -34,41 +34,48 @@ const SplitModal = defineComponent({
   },
   setup(props, { expose }) {
     const { t } = useI18n()
-    const fieldsRef = ref()
-    const separatorRef = ref()
+    const fieldsRef = ref('')
+    const separatorRef = ref('')
 
     expose({
       getFields: () => ({
-        outputFields: fieldsRef.value.split(','),
+        outputFields: (fieldsRef.value || '').split(','),
         separator: separatorRef.value,
         original_field: props.rowData.name
       })
     })
 
     return () => (
-      <NForm>
-        <NFormItem
+      <Form layout='vertical'>
+        <FormItem
           label={t('project.synchronization_definition.separator')}
-          path='separator'
+          name='separator'
         >
-          <NInput
-            type='text'
+          <Input
             autofocus
             placeholder={t('project.synchronization_definition.separator_tips')}
-            v-model={[separatorRef.value, 'value']}
+            value={separatorRef.value}
+            onUpdate:value={(value: string) => (separatorRef.value = value)}
           />
-        </NFormItem>
-        <NFormItem
+        </FormItem>
+        <FormItem
           label={t('project.synchronization_definition.original_field')}
         >
           {props.rowData.name}
-        </NFormItem>
-        <NFormItem
+        </FormItem>
+        <FormItem
           label={t('project.synchronization_definition.segmented_fields')}
+          name='fields'
         >
-          <NInput type='text' v-model={[fieldsRef.value, 'value']} placeholder={t('project.synchronization_definition.segmented_fields_placeholder')}/>
-        </NFormItem>
-      </NForm>
+          <Input
+            placeholder={t(
+              'project.synchronization_definition.segmented_fields_placeholder'
+            )}
+            value={fieldsRef.value}
+            onUpdate:value={(value: string) => (fieldsRef.value = value)}
+          />
+        </FormItem>
+      </Form>
     )
   }
 })

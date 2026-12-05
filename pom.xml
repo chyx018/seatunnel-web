@@ -42,7 +42,7 @@
     </modules>
 
     <properties>
-        <revision>1.0.3-SNAPSHOT</revision>
+        <revision>3.1.0-SNAPSHOT</revision>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <java.version>17</java.version>

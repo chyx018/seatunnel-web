@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import type { GlobalThemeOverrides } from 'naive-ui'
+import type { GlobalThemeOverrides } from '../type'
 
 const light: GlobalThemeOverrides = {
   common: {

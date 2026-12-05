@@ -18,7 +18,6 @@
 import {
   defineComponent,
   PropType,
-  h,
   ref,
   reactive,
   toRefs,
@@ -27,8 +26,7 @@ import {
   watchEffect,
   nextTick
 } from 'vue'
-import { NIcon, NLog, NSpace, NButton } from 'naive-ui'
-import Modal from '../modal'
+import { Button, Modal, Space, Spin } from 'ant-design-vue'
 import {
   DownloadOutlined,
   FullscreenExitOutlined,
@@ -36,7 +34,7 @@ import {
   SyncOutlined,
   VerticalAlignTopOutlined,
   VerticalAlignBottomOutlined
-} from '@vicons/antd'
+} from '@ant-design/icons-vue'
 import screenfull from 'screenfull'
 import styles from './index.module.scss'
 import i18n from '@/locales'
@@ -70,17 +68,13 @@ export default defineComponent({
   emits: ['confirmModal', 'refreshLogs', 'downloadLogs'],
   setup(props, ctx) {
     const { t } = i18n.global
-    const logInstRef = ref()
+    const logInstRef = ref<HTMLElement>()
     const variables = reactive({
       isFullscreen: false
     })
 
     const change = () => {
       variables.isFullscreen = screenfull.isFullscreen
-    }
-
-    const renderIcon = (icon: any) => {
-      return () => h(NIcon, null, { default: () => h(icon) })
     }
 
     const confirmModal = () => {
@@ -93,7 +87,10 @@ export default defineComponent({
     }
 
     const handleFullScreen = () => {
-      screenfull.toggle(document.querySelectorAll('.logModalRef')[0])
+      const target = document.querySelector('.logModalRef')
+      if (target) {
+        screenfull.toggle(target)
+      }
     }
 
     const downloadLogs = () => {
@@ -101,7 +98,9 @@ export default defineComponent({
     }
 
     const setLogPosition = (position: 'top' | 'bottom') => {
-      logInstRef.value?.scrollTo({ position, slient: false })
+      const el = logInstRef.value
+      if (!el) return
+      el.scrollTop = position === 'top' ? 0 : el.scrollHeight
     }
 
     onMounted(() => {
@@ -109,106 +108,105 @@ export default defineComponent({
       watchEffect(() => {
         if (props.logRef) {
           nextTick(() => {
-            logInstRef.value?.scrollTo({ position: 'bottom', slient: true })
+            setLogPosition('bottom')
           })
         }
       })
     })
 
     onUnmounted(() => {
-      screenfull.on('change', change)
+      screenfull.off('change', change)
     })
-
-    const headerLinks:any = ref([
-      {
-        text: t('project.workflow.download_log'),
-        show: props.showDownloadLog,
-        action: downloadLogs,
-        icon: renderIcon(DownloadOutlined)
-      },
-      {
-        text: t('project.task.refresh'),
-        show: true,
-        action: refreshLogs,
-        icon: renderIcon(SyncOutlined)
-      },
-      {
-        text: variables.isFullscreen
-          ? t('project.task.cancel_full_screen')
-          : t('project.task.enter_full_screen'),
-        show: true,
-        action: handleFullScreen,
-        icon: variables.isFullscreen
-          ? renderIcon(FullscreenExitOutlined)
-          : renderIcon(FullscreenOutlined)
-      }
-    ])
 
     return {
       t,
-      renderIcon,
       confirmModal,
       refreshLogs,
       downloadLogs,
       handleFullScreen,
       ...toRefs(variables),
       logInstRef,
-      setLogPosition,
-      headerLinks
+      setLogPosition
     }
   },
   render() {
-    const {
-      t,
-      renderIcon,
-      refreshLogs,
-      downloadLogs,
-      isFullscreen,
-      handleFullScreen,
-      showDownloadLog,
-      setLogPosition
-    } = this
+    const { t, isFullscreen, showDownloadLog } = this
     return (
       <Modal
         class='logModalRef'
+        open={this.showModalRef}
         title={t('project.task.view_log')}
-        show={this.showModalRef}
-        cancelShow={false}
-        onConfirm={this.confirmModal}
-        style={{ width: '60%' }}
-        confirmText={t('modal.close')}
+        width='60%'
+        maskClosable={false}
+        onCancel={this.confirmModal}
+        footer={
+          <Button size='small' type='primary' onClick={this.confirmModal}>
+            {t('modal.close')}
+          </Button>
+        }
       >
-        <NLog
-          rows={30}
-          log={this.logRef}
-          loading={this.logLoadingRef}
-          style={{ height: isFullscreen ? 'calc(100vh - 140px)' : '525px' }}
-          ref='logInstRef'
-        />
-        <NSpace vertical class={styles['btns']}>
-          <NButton
-            size='small'
-            circle
-            tertiary
-            type='primary'
-            onClick={() => void setLogPosition('top')}
+        <Spin spinning={this.logLoadingRef}>
+          <pre
+            ref='logInstRef'
+            style={{
+              height: isFullscreen ? 'calc(100vh - 140px)' : '525px',
+              margin: 0,
+              overflow: 'auto',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-all',
+              fontFamily: 'monospace',
+              fontSize: '12px'
+            }}
           >
-            <NIcon size={20}>
-              <VerticalAlignTopOutlined />
-            </NIcon>
-          </NButton>
-          <NButton
+            {this.logRef}
+          </pre>
+        </Spin>
+        <Space direction='vertical' class={styles['btns']}>
+          {showDownloadLog && (
+            <Button
+              size='small'
+              shape='circle'
+              type='primary'
+              ghost
+              icon={<DownloadOutlined />}
+              onClick={this.downloadLogs}
+            />
+          )}
+          <Button
             size='small'
-            circle
-            tertiary
+            shape='circle'
             type='primary'
-            onClick={() => void setLogPosition('bottom')}
-          >
-            <NIcon size={20}>
-              <VerticalAlignBottomOutlined />
-            </NIcon>
-          </NButton>
-        </NSpace>
+            ghost
+            icon={<SyncOutlined />}
+            onClick={this.refreshLogs}
+          />
+          <Button
+            size='small'
+            shape='circle'
+            type='primary'
+            ghost
+            icon={
+              isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />
+            }
+            onClick={this.handleFullScreen}
+          />
+          <Button
+            size='small'
+            shape='circle'
+            type='primary'
+            ghost
+            icon={<VerticalAlignTopOutlined />}
+            onClick={() => this.setLogPosition('top')}
+          />
+          <Button
+            size='small'
+            shape='circle'
+            type='primary'
+            ghost
+            icon={<VerticalAlignBottomOutlined />}
+            onClick={() => this.setLogPosition('bottom')}
+          />
+        </Space>
       </Modal>
     )
   }

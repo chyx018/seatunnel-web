@@ -20,13 +20,13 @@ import { RunningInstance } from './running-instance'
 import { TaskDefinition } from './task-definition'
 import { TaskMetrics } from './task-metrics'
 import {
-  NBreadcrumb,
-  NBreadcrumbItem,
-  NCard,
-  NSpace,
-  NTabPane,
-  NTabs
-} from 'naive-ui'
+  Breadcrumb,
+  BreadcrumbItem,
+  Card,
+  Space,
+  TabPane,
+  Tabs
+} from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
 import type { Router } from 'vue-router'
@@ -46,10 +46,10 @@ const SynchronizationInstanceDetail = defineComponent({
   },
   render() {
     return (
-      <NSpace vertical>
-        <NCard>
-          <NBreadcrumb>
-            <NBreadcrumbItem>
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Card>
+          <Breadcrumb>
+            <BreadcrumbItem>
               <span
                 onClick={() =>
                   this.router.push({
@@ -64,31 +64,31 @@ const SynchronizationInstanceDetail = defineComponent({
               >
                 {this.t('menu.synchronization_instance')}
               </span>
-            </NBreadcrumbItem>
-            <NBreadcrumbItem>{this.route.query.taskName}</NBreadcrumbItem>
-          </NBreadcrumb>
-        </NCard>
-        <NTabs type='segment'>
-          <NTabPane
-            name='task-definition'
+            </BreadcrumbItem>
+            <BreadcrumbItem>{this.route.query.taskName}</BreadcrumbItem>
+          </Breadcrumb>
+        </Card>
+        <Tabs type='card'>
+          <TabPane
+            key='task-definition'
             tab={this.t('project.synchronization_instance.sync_task_definition')}
           >
             <TaskDefinition />
-          </NTabPane>
-          <NTabPane
-            name='running-instance'
+          </TabPane>
+          <TabPane
+            key='running-instance'
             tab={this.t('project.synchronization_instance.data_pipeline_running_instance')}
           >
             <RunningInstance />
-          </NTabPane>
-          <NTabPane
-            name='task-metrics'
+          </TabPane>
+          <TabPane
+            key='task-metrics'
             tab={this.t('project.synchronization_instance.task_metrics')}
           >
             <TaskMetrics />
-          </NTabPane>
-        </NTabs>
-      </NSpace>
+          </TabPane>
+        </Tabs>
+      </Space>
     )
   }
 })

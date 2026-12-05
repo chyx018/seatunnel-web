@@ -17,7 +17,7 @@
 
 import { defineComponent, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NSpace, NTabs, NTabPane } from 'naive-ui'
+import { Space, TabPane, Tabs } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { SyncTask } from './sync-task'
 
@@ -33,22 +33,22 @@ const SynchronizationInstance = defineComponent({
   },
   render() {
     return (
-      <NSpace vertical>
-        <NTabs type='segment' v-model:value={this.syncTaskType}>
-          <NTabPane
-            name='BATCH'
+      <Space direction='vertical' size='middle' style={{ width: '100%' }}>
+        <Tabs type='card' v-model={[this.syncTaskType, 'activeKey']}>
+          <TabPane
+            key='BATCH'
             tab={this.t('project.synchronization_instance.offline_sync')}
           >
             <SyncTask syncTaskType='BATCH' />
-          </NTabPane>
-          <NTabPane
-            name='STREAMING'
+          </TabPane>
+          <TabPane
+            key='STREAMING'
             tab={this.t('project.synchronization_instance.real_time_sync')}
           >
             <SyncTask syncTaskType='STREAMING' />
-          </NTabPane>
-        </NTabs>
-      </NSpace>
+          </TabPane>
+        </Tabs>
+      </Space>
     )
   }
 })

@@ -40,7 +40,7 @@ The complete change list, per-commit history and known limitations are in
 
 | SeaTunnel Web Version | SeaTunnel Version | Doc                                                                          |
 |-----------------------|-------------------|------------------------------------------------------------------------------|
-| 1.0.3-SNAPSHOT (this fork, `dev/engine-rest-v2`) | 3.1.0 (REST API v2) | [FORK-CHANGES.md](FORK-CHANGES.md) |
+| 3.1.0-SNAPSHOT (this fork, `branch-3.1`, tag `3.1.0-rc01`) | 3.1.0 (REST API v2) | [Release notes](docs/RELEASE-NOTES-3.1.0.md) / [FORK-CHANGES.md](FORK-CHANGES.md) |
 | 1.0.3-SNAPSHOT (upstream) | 2.3.11        | [Docs](https://github.com/apache/seatunnel-web/blob/main/README.md)          |
 | 1.0.2                 | 2.3.8             | [Docs](https://github.com/apache/seatunnel-web/blob/1.0.2-release/README.md) |
 | 1.0.1                 | 2.3.3             | [Docs](https://github.com/apache/seatunnel-web/blob/1.0.1-release/README.md) |
@@ -171,10 +171,9 @@ export ST_WEB_BASEDIR_PATH=$PWD/run
 
 #### 2.5 Run the frontend
 
-The frontend migration has started: Vue 3.5 + Vite 6 + Ant Design Vue. The login page, the layout
-layer (app root, header menu, sidebar, user dropdown), the datasource list and create/edit pages, the
-shared dynamic form, the DAG node configuration and task settings, and the second virtual-table step
-are migrated; the remaining views still use naive-ui and will be replaced domain by domain.
+The frontend runs on Vue 3.5 + Vite 6 + Ant Design Vue. Every view, the shared components and the
+table/form hooks are on Ant Design Vue; naive-ui and @vicons/antd are no longer dependencies. The
+@antv/x6 canvas, echarts and monaco-based editors are untouched.
 
 ```bash
 cd seatunnel-ui

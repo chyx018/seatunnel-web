@@ -15,16 +15,9 @@
  * limitations under the License.
  */
 import { defineComponent, ref, toRef } from 'vue'
-import {
-  NForm,
-  NFormItem,
-  NSelect,
-  NInput,
-  SelectOption,
-  SelectGroupOption
-} from 'naive-ui'
+import { Form, FormItem, Input, Select } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import { useSource } from '../datasource/list/use-source'
+import { useSource } from '../datasource/components/use-source'
 import { useTable } from '../datasource/list/use-table'
 import styles from './index.module.scss'
 
@@ -41,21 +34,27 @@ const StepOneForm = defineComponent({
     const { state: sourceState } = useSource(true)
     const { data: datasourceState, getList } = useTable()
     const rules = {
-      pluginName: {
-        required: true,
-        trigger: ['input', 'blur'],
-        message: t('virtual_tables.source_type_tips')
-      },
-      datasourceName: {
-        required: true,
-        trigger: ['input', 'blur'],
-        message: t('virtual_tables.source_name_tips')
-      },
-      tableName: {
-        required: true,
-        trigger: ['input', 'blur'],
-        message: t('virtual_tables.virtual_tables_name_tips')
-      }
+      pluginName: [
+        {
+          required: true,
+          trigger: 'change',
+          message: t('virtual_tables.source_type_tips')
+        }
+      ],
+      datasourceName: [
+        {
+          required: true,
+          trigger: 'change',
+          message: t('virtual_tables.source_name_tips')
+        }
+      ],
+      tableName: [
+        {
+          required: true,
+          trigger: 'change',
+          message: t('virtual_tables.virtual_tables_name_tips')
+        }
+      ]
     }
     const paramsRef = toRef(props, 'params')
     const stepOneFormRef = ref()
@@ -75,40 +74,34 @@ const StepOneForm = defineComponent({
     })
 
     return () => (
-      <NForm
+      <Form
         rules={rules}
         ref={stepOneFormRef}
-        require-mark-placement='left'
-        label-align='right'
-        labelPlacement='left'
+        labelAlign='right'
         model={paramsRef.value}
-        labelWidth={100}
+        labelCol={{ style: { width: '100px' } }}
       >
-        <NFormItem
-          label={t('virtual_tables.source_type')}
-          path='pluginName'
-          show-require-mark
-        >
-          <NSelect
-            v-model:value={props.params.pluginName}
-            filterable
+        <FormItem label={t('virtual_tables.source_type')} name='pluginName'>
+          <Select
+            showSearch
+            value={props.params.pluginName}
             placeholder={t('virtual_tables.source_type_tips')}
-            options={
-             sourceState.types as Array<SelectGroupOption | SelectOption>
-            }
+            options={sourceState.types.map((group: any) => ({
+              label: group.label,
+              options: group.children
+            }))}
             loading={sourceState.loading}
             class={styles['type-width']}
-            onUpdateValue={(value) => void handleUpdateType(value)}
+            onChange={(value: string) => void handleUpdateType(value)}
           />
-        </NFormItem>
-        <NFormItem
+        </FormItem>
+        <FormItem
           label={t('virtual_tables.source_name')}
-          path='datasourceName'
-          show-require-mark
+          name='datasourceName'
         >
-          <NSelect
-            v-model:value={paramsRef.value.datasourceName}
-            filterable
+          <Select
+            showSearch
+            value={paramsRef.value.datasourceName}
             placeholder={t('virtual_tables.source_name_tips')}
             options={datasourceState.list.map(
               (item: { datasourceName: string; id: string }) => ({
@@ -117,26 +110,27 @@ const StepOneForm = defineComponent({
                 id: item.id
               })
             )}
-            //loading={datasourceState.loading}
             class={styles['type-width']}
-            onUpdateValue={(value, option: { id: string }) => {
+            onChange={(value: string, option: { id: string }) => {
               paramsRef.value.datasourceId = option.id
             }}
           />
-        </NFormItem>
-        <NFormItem
+        </FormItem>
+        <FormItem
           label={t('virtual_tables.virtual_tables_name')}
-          path='tableName'
-          show-require-mark
+          name='tableName'
         >
-          <NInput
-            v-model:value={paramsRef.value.tableName}
-            clearable
+          <Input
+            allowClear
+            value={paramsRef.value.tableName}
+            onUpdate:value={(value: string) =>
+              (paramsRef.value.tableName = value)
+            }
             placeholder={t('virtual_tables.virtual_tables_name_tips')}
             class={styles['type-width']}
           />
-        </NFormItem>
-      </NForm>
+        </FormItem>
+      </Form>
     )
   }
 })

@@ -16,7 +16,7 @@
  */
 
 import { defineComponent, ref } from 'vue'
-import { NSelect, NForm, NFormItem, NInputNumber } from 'naive-ui'
+import { Form, FormItem, InputNumber, Select } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import Modal from '@/components/modal'
 import type { PropType } from 'vue'
@@ -76,13 +76,16 @@ const LayoutModal = defineComponent({
         onCancel={this.onCancelModal}
         onConfirm={this.onConfirmModal}
       >
-        <NForm ref='layoutFormRef' model={this.model}>
-          <NFormItem
+        <Form layout='vertical' model={this.model}>
+          <FormItem
             label={this.t('project.synchronization_definition.layout_type')}
-            path='layoutType'
+            name='layoutType'
           >
-            <NSelect
-              v-model={[this.model.layoutType, 'value']}
+            <Select
+              value={this.model.layoutType}
+              onUpdate:value={(value: string) =>
+                (this.model.layoutType = value)
+              }
               options={[
                 {
                   value: 'dagre',
@@ -94,24 +97,32 @@ const LayoutModal = defineComponent({
                 }
               ]}
             />
-          </NFormItem>
+          </FormItem>
           {this.model.layoutType === 'grid' && (
             <>
-              <NFormItem
+              <FormItem
                 label={this.t('project.synchronization_definition.rows')}
-                path='rows'
+                name='rows'
               >
-                <NInputNumber v-model={[this.model.rows, 'value']} min={0} />
-              </NFormItem>
-              <NFormItem
+                <InputNumber
+                  min={0}
+                  value={this.model.rows}
+                  onUpdate:value={(value: number) => (this.model.rows = value)}
+                />
+              </FormItem>
+              <FormItem
                 label={this.t('project.synchronization_definition.cols')}
-                path='cols'
+                name='cols'
               >
-                <NInputNumber v-model={[this.model.cols, 'value']} min={0} />
-              </NFormItem>
+                <InputNumber
+                  min={0}
+                  value={this.model.cols}
+                  onUpdate:value={(value: number) => (this.model.cols = value)}
+                />
+              </FormItem>
             </>
           )}
-        </NForm>
+        </Form>
       </Modal>
     )
   }

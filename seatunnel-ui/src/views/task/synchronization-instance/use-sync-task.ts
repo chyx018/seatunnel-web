@@ -20,14 +20,10 @@ import { endOfToday, format, startOfToday, subDays } from 'date-fns'
 import { useTableLink, useTableOperation } from '@/hooks'
 import {
   AlignLeftOutlined,
-  CheckCircleOutlined,
-  ClearOutlined,
-  DownloadOutlined,
-  SyncOutlined,
-  PlayCircleOutlined,
   PauseCircleOutlined,
+  PlayCircleOutlined,
   DeleteOutlined
-} from '@vicons/antd'
+} from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { cleanState, downloadLog, forceSuccess } from '@/service/task-instances'
 import {
@@ -36,17 +32,13 @@ import {
   calculateTableWidth
 } from '@/common/column-width-config'
 import { useRoute, useRouter } from 'vue-router'
-import { ITaskState } from '@/common/types'
-import { tasksState } from '@/common/common'
-import { NButton, NIcon, NPopover, NSpin, NTooltip } from 'naive-ui'
-import { useMessage } from 'naive-ui'
+import { Button, Popover, message } from 'ant-design-vue'
 import {
   querySyncTaskInstancePaging,
   hanldlePauseJob,
   hanldleRecoverJob,
   hanldleDelJob
 } from '@/service/sync-task-instance'
-import type { RowKey } from 'naive-ui/lib/data-table/src/interface'
 import type { Router } from 'vue-router'
 import {
   cleanStateByIds,
@@ -59,7 +51,6 @@ export function useSyncTask(syncTaskType = 'BATCH') {
   const { t } = useI18n()
   const router: Router = useRouter()
   const route = useRoute()
-  const message = useMessage()
 
   const variables = reactive({
     tableWidth: DefaultTableWidth,
@@ -68,6 +59,7 @@ export function useSyncTask(syncTaskType = 'BATCH') {
     page: ref(1),
     pageSize: ref(10),
     totalPage: ref(1),
+    total: ref(0),
     loadingRef: ref(false),
     logRef: '',
     logLoadingRef: ref(true),
@@ -81,7 +73,7 @@ export function useSyncTask(syncTaskType = 'BATCH') {
     host: ref(''),
     stateType: null as null | string,
     syncTaskType,
-    checkedRowKeys: [] as Array<RowKey>,
+    checkedRowKeys: [] as Array<string | number>,
     buttonList: [],
     datePickerRange: [
       format(subDays(startOfToday(), 30), 'yyyy-MM-dd HH:mm:ss'),
@@ -134,21 +126,25 @@ export function useSyncTask(syncTaskType = 'BATCH') {
       ),
       {
         title: t('project.synchronization_instance.amount_of_data_read'),
+        dataIndex: 'readRowCount',
         key: 'readRowCount',
         ...COLUMN_WIDTH_CONFIG['tag']
       },
       {
         title: t('project.synchronization_instance.amount_of_data_written'),
+        dataIndex: 'writeRowCount',
         key: 'writeRowCount',
         ...COLUMN_WIDTH_CONFIG['tag']
       },
       {
         title: t('project.synchronization_instance.execute_user'),
+        dataIndex: 'username',
         key: 'username',
         ...COLUMN_WIDTH_CONFIG['state']
       },
       {
         title: t('project.synchronization_instance.state'),
+        dataIndex: 'jobStatus',
         key: 'jobStatus',
         ...COLUMN_WIDTH_CONFIG['state']
       },
@@ -156,21 +152,21 @@ export function useSyncTask(syncTaskType = 'BATCH') {
         title: t('project.synchronization_instance.error_message'),
         key: 'parameter',
         ...COLUMN_WIDTH_CONFIG['state'],
-        render: (row: any) => {
-          return row.errorMessage
+        customRender: ({ record }: any) => {
+          return record.errorMessage
             ? h(
-                NPopover,
+                Popover,
                 { trigger: 'click' },
                 {
-                  trigger: () =>
-                    h(NButton, { text: true }, {
+                  default: () =>
+                    h(Button, { type: 'link' }, {
                       default: () => t('tasks.view')
                     }),
-                    default: () =>
-                      h(ErrorMessageHighlight, {
-                        params:
-                          row.errorMessage
-                      })
+                  content: () =>
+                    h(ErrorMessageHighlight, {
+                      params:
+                        record.errorMessage
+                    })
                 }
                 )
             : '--'
@@ -178,18 +174,21 @@ export function useSyncTask(syncTaskType = 'BATCH') {
       },
       {
         title: t('project.synchronization_instance.start_time'),
+        dataIndex: 'createTime',
         key: 'createTime',
         ...COLUMN_WIDTH_CONFIG['time']
       },
       {
         title: t('project.synchronization_instance.end_time'),
+        dataIndex: 'endTime',
         key: 'endTime',
         ...COLUMN_WIDTH_CONFIG['time']
       },
       {
         title: t('project.synchronization_instance.run_time'),
+        dataIndex: 'runningTime',
         key: 'runningTime',
-        render: (row: any) => getRemainTime(row.runningTime),
+        customRender: ({ record }: any) => getRemainTime(record.runningTime),
         ...COLUMN_WIDTH_CONFIG['duration']
       },
       useTableOperation(
@@ -240,6 +239,8 @@ export function useSyncTask(syncTaskType = 'BATCH') {
       .then((res: any) => {
         variables.tableData = res.totalList as any
         variables.totalPage = res.totalPage
+        variables.total =
+          res.total ?? res.totalPage * (variables.pageSize as number)
         variables.loadingRef = false
       })
       .catch(() => {
@@ -357,30 +358,4 @@ export function useSyncTask(syncTaskType = 'BATCH') {
     creatInstanceButtons,
     handleViewLogs
   }
-}
-
-const renderStateCell = (state: ITaskState, t: Function) => {
-  if (!state) return ''
-
-  const stateOption = tasksState(t)[state]
-  if (!stateOption) return ''
-  const Icon = h(
-    NIcon,
-    {
-      color: stateOption.color,
-      class: stateOption.classNames,
-      style: {
-        display: 'flex'
-      },
-      size: 20
-    },
-    () => h(stateOption.icon)
-  )
-  return h(NTooltip, null, {
-    trigger: () => {
-      if (!stateOption.isSpin) return Icon
-      return h(NSpin, { size: 20 }, { icon: () => Icon })
-    },
-    default: () => stateOption.desc
-  })
 }

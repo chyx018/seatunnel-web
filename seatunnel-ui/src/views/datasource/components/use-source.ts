@@ -44,14 +44,19 @@ export const useSource = (showVirtualDataSource = false) => {
     6: 'fake_connection'
   }
   const state = reactive({
-    types: [] as IType[]
+    types: [] as IType[],
+    loading: false
   })
 
-  const querySource = () => {
-    getDatasourceType({
-      showVirtualDataSource,
-      source: 'WT'
-    }).then((res: ResponseBasic<Array<DatasourceTypeList> | Array<any>>) => {
+  const querySource = async () => {
+    if (state.loading) return
+    state.loading = true
+    try {
+      const res = (await getDatasourceType({
+        showVirtualDataSource,
+        source: 'WT'
+      })) as ResponseBasic<Array<DatasourceTypeList> | Array<any>>
+
       const locales = {
         zh_CN: {} as { [key: string]: string },
         en_US: {} as { [key: string]: string }
@@ -75,7 +80,9 @@ export const useSource = (showVirtualDataSource = false) => {
 
       i18n.mergeLocaleMessage('zh_CN', locales.zh_CN)
       i18n.mergeLocaleMessage('en_US', locales.en_US)
-    })
+    } finally {
+      state.loading = false
+    }
   }
 
   onMounted(() => {

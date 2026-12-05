@@ -15,9 +15,6 @@
  * limitations under the License.
  */
 
-import { h } from 'vue'
-import { NCheckbox } from 'naive-ui'
-
 interface columnType {
   key: string
   title: string
@@ -32,14 +29,17 @@ interface optionType {
 }
 const copyKey = ['copy']
 
+const columnKey = (item: any): string => item.key ?? item.dataIndex
+
 function isCopyKyeOrSelection(
   item: columnType,
   selectArray: Array<any>
 ): boolean {
+  const key = columnKey(item)
   return (
-    (copyKey.indexOf(item.key) > -1 && selectArray.indexOf('name') > -1) ||
+    (copyKey.indexOf(key) > -1 && selectArray.indexOf('name') > -1) ||
     item.type == 'selection' ||
-    item.key == 'operation'
+    key == 'operation'
   )
 }
 
@@ -55,7 +55,7 @@ export function filterColumns(
   oriArray.forEach((item: any) => {
     if (
       isCopyKyeOrSelection(item, selectArray) ||
-      selectArray.indexOf(item.key) > -1
+      selectArray.indexOf(columnKey(item)) > -1
     ) {
       resArray.push(item)
     }
@@ -71,31 +71,17 @@ export function getColumnsBytable(
     {
       label: t('project.all_column'),
       value: 'ALL',
-      key: 'ALL',
-      type: 'render',
-      render: () => {
-        return h(NCheckbox, {
-          value: 'ALL',
-          label: t('project.all_column'),
-          class: 'checkbox'
-        })
-      }
+      key: 'ALL'
     }
   ]
   tableColumns.forEach((item: any) => {
     if (!isCopyKyeOrSelection(item, ['name'])) {
+      const key = columnKey(item)
       resArray.push({
         ...item,
+        key,
         label: item.title,
-        value: item.key,
-        type: 'render',
-        render: () => {
-          return h(NCheckbox, {
-            value: item.key,
-            label: item.title,
-            class: 'checkbox'
-          })
-        }
+        value: key
       })
     }
   })
@@ -110,18 +96,18 @@ export function getCheckboxList(
   const checkboxList: Array<string> = []
   const localCheckboxList: Array<string> = []
   localColumn.forEach((el: any) => {
-    if (!isCopyKyeOrSelection(el, ['name'])) localCheckboxList.push(el.key)
+    if (!isCopyKyeOrSelection(el, ['name']))
+      localCheckboxList.push(columnKey(el))
   })
   if (ALL_CONF || selectorColumns.length == localCheckboxList.length + 1) {
     selectorColumns.forEach((item: any) => {
-      checkboxList.push(item.key)
+      checkboxList.push(columnKey(item))
     })
   } else {
     checkboxList.push(...localCheckboxList)
   }
   return checkboxList
 }
-
 
 export function setColumns(key: string, value: any) {
   localStorage.setItem(`col_${key}`, JSON.stringify(value))
